@@ -1,0 +1,208 @@
+=== build javascript src/build.mjs
+export function buildReport(source, { file = 'report.md', rootDir } = {}) {
+  const diagnostics = new Diagnostics(file);
+  const baseDir = path.dirname(path.resolve(file));
+  const files = { baseDir, rootDir: path.resolve(rootDir ?? baseDir) };
+
+  const { data: meta, lineOf, lines, bodyStart } = parseFrontmatter(source, diagnostics);
+  for (const problem of validate(FRONTMATTER_SCHEMA, meta)) {
+    const key = problem.path.split('/')[1];
+    diagnostics.error(problem.message, { line: lineOf[key] ?? 1, block: 'front matter', path: problem.path || undefined });
+  }
+  const nodes = parseBlocks(lines.slice(bodyStart), bodyStart + 1, diagnostics);
+
+  const report = new Report({ diagnostics, files });
+  report.collect(nodes);
+  report.compile();
+  const chapters = report.render(nodes, meta.title ?? 'Report');
+  report.checkLinks();
+
+  let theme;
+  try {
+    const custom = typeof meta.theme === 'string' && meta.theme.endsWith('.json');
+    theme = resolveTheme(custom ? JSON.parse(readReportFile(meta.theme, files)) : meta.theme, /^#[\da-f]{6}$/i.test(meta.accent ?? '') ? meta.accent : undefined);
+  } catch (error) {
+    diagnostics.error(error.message, { line: lineOf.theme ?? 1, block: 'front matter' });
+  }
+  if (diagnostics.errors.length) return { html: null, diagnostics };
+
+  const script = bundleScript();
+  const html = renderPage({
+    meta, chapters, script, styles: `${themeCss(theme)}\n${bundleStyles()}`,
+    scriptHash: createHash('sha256').update(script).digest('base64'),
+    data: { datasets: report.embeddedDatasets(), blocks: report.models(), links: report.linkedPayloads },
+  });
+  return { html, diagnostics };
+}
+
+=== validate javascript src/schema/validator.mjs
+export function validate(root, value) {
+  const errors = [];
+  const report = (path, message) => errors.push({ path, message });
+
+  function resolve(schema) {
+    let current = schema;
+    while (current.$ref) {
+      const name = current.$ref.replace('#/$defs/', '');
+      const target = root.$defs?.[name];
+      if (!target) throw new Error(`Unresolvable schema reference ${current.$ref}`);
+      current = target;
+    }
+    return current;
+  }
+
+  function check(rawSchema, data, path) {
+    const schema = resolve(rawSchema);
+    for (const keyword of Object.keys(schema)) {
+      if (!KNOWN.has(keyword)) throw new Error(`Unsupported schema keyword "${keyword}"`);
+    }
+
+    if (schema.oneOf) return union(schema, data, path);
+
+    if (schema.type && !matchesType(data, schema.type)) {
+      report(path, `expected ${[].concat(schema.type).join(' or ')} but found ${typeOf(data)} ${show(data)}`);
+      return;
+    }
+    if ('const' in schema && data !== schema.const) report(path, `must be ${show(schema.const)}`);
+    if (schema.enum && !schema.enum.includes(data)) {
+      report(path, `${show(data)} is not one of the allowed values.${suggest(data, schema.enum.map(String))}`);
+    }
+    if (typeof data === 'string') {
+      if (schema.minLength && data.length < schema.minLength) report(path, 'must not be empty');
+      if (schema.pattern && !new RegExp(schema.pattern).test(data)) {
+        report(path, `${show(data)} is not valid here; ${schema.patternHint ?? `expected to match ${schema.pattern}`}`);
+      }
+    }
+    if (typeof data === 'number') {
+      if (schema.minimum !== undefined && data < schema.minimum) report(path, `must be at least ${schema.minimum}`);
+      if (schema.maximum !== undefined && data > schema.maximum) report(path, `must be at most ${schema.maximum}`);
+    }
+    if (Array.isArray(data)) {
+      if (schema.minItems !== undefined && data.length < schema.minItems) {
+        report(path, `needs at least ${schema.minItems} item${schema.minItems === 1 ? '' : 's'}`);
+      }
+      if (schema.maxItems !== undefined && data.length > schema.maxItems) report(path, `allows at most ${schema.maxItems} items`);
+      if (schema.uniqueItems && new Set(data.map((d) => JSON.stringify(d))).size < data.length) report(path, 'contains duplicates');
+      if (schema.items) data.forEach((item, index) => check(schema.items, item, `${path}/${index}`));
+    }
+    if (typeOf(data) === 'object') object(schema, data, path);
+  }
+
+  function object(schema, data, path) {
+    const properties = schema.properties ?? {};
+    for (const name of schema.required ?? []) {
+      if (!Object.hasOwn(data, name)) report(path, `is missing required property "${name}"`);
+    }
+    for (const key of Object.keys(data)) {
+      const childPath = `${path}/${escapePointer(key)}`;
+      if (Object.hasOwn(properties, key)) check(properties[key], data[key], childPath);
+      else if (schema.additionalProperties === false) {
+        report(childPath, `unknown property "${key}".${suggest(key, Object.keys(properties))}`);
+      } else {
+        if (schema.propertyNames?.pattern && !new RegExp(schema.propertyNames.pattern).test(key)) {
+          report(childPath, `"${key}" is not a valid name here`);
+        }
+        if (typeof schema.additionalProperties === 'object') check(schema.additionalProperties, data[key], childPath);
+      }
+    }
+    for (const [key, child] of Object.entries(properties)) {
+      const resolved = resolve(child);
+      if (!Object.hasOwn(data, key) && 'default' in resolved) data[key] = structuredClone(resolved.default);
+    }
+  }
+
+  function union(schema, data, path) {
+    const branches = schema.oneOf.map(resolve);
+    const key = schema.discriminator?.propertyName;
+    if (key) {
+      if (typeOf(data) !== 'object') return report(path, `expected object but found ${typeOf(data)}`);
+      const options = branches.map((branch) => branch.properties[key].const);
+      if (!Object.hasOwn(data, key)) return report(path, `is missing required property "${key}" (one of ${options.join(', ')})`);
+      const index = options.indexOf(data[key]);
+      if (index < 0) return report(`${path}/${key}`, `${show(data[key])} is not a known ${key}.${suggest(data[key], options)}`);
+      return check(branches[index], data, path);
+    }
+    // Without a discriminator, branches are required to differ by JSON type.
+    const branch = branches.find((candidate) => matchesType(data, candidate.type));
+    if (!branch) {
+      const types = branches.flatMap((candidate) => candidate.type);
+      return report(path, `expected ${types.join(' or ')} but found ${typeOf(data)} ${show(data)}`);
+    }
+    check(branch, data, path);
+  }
+
+  check(root, value, '');
+  return errors;
+}
+
+=== resolve javascript src/shared/pointer.mjs
+export function parseRef(ref) {
+  const hash = ref.indexOf('#');
+  const dataset = hash < 0 ? ref : ref.slice(0, hash);
+  const fragment = hash < 0 ? '' : ref.slice(hash + 1);
+  if (!fragment) return { dataset, key: null, tokens: [] };
+  if (fragment.startsWith('/')) return { dataset, key: null, tokens: fragment.slice(1).split('/').map(unescapeToken) };
+  const [key, ...rest] = fragment.split('/').map(unescapeToken);
+  return { dataset, key, tokens: rest };
+}
+
+=== layout javascript src/layout/layered.mjs
+export function isotonic(values, weights) {
+  const sums = [];
+  const totals = [];
+  const counts = [];
+  for (let i = 0; i < values.length; i++) {
+    let sum = values[i] * weights[i];
+    let weight = weights[i];
+    let count = 1;
+    while (sums.length && sums.at(-1) / totals.at(-1) > sum / weight) {
+      sum += sums.pop();
+      weight += totals.pop();
+      count += counts.pop();
+    }
+    sums.push(sum);
+    totals.push(weight);
+    counts.push(count);
+  }
+  return sums.flatMap((sum, i) => Array(counts[i]).fill(sum / totals[i]));
+}
+
+=== bundle javascript src/bundle.mjs
+export function bundleScript() {
+  const body = RUNTIME.map((name) =>
+    read(name)
+      .replace(/^import[^;]*?from\s+'[^']+';\n/gm, '')
+      .replace(/^export (?=(?:async )?(?:const|let|function|class)\b)/gm, '')
+      .replace(/^\s*\/\*\*[\s\S]*?\*\/\n/gm, '')
+      .replace(/^\s*\/\/.*\n/gm, '')
+      .trim()).join('\n');
+  if (/^(import|export)\b/m.test(body)) throw new Error('a runtime module uses an import or export form the bundler does not support');
+  return `(() => {\n'use strict';\n${body}\n})();`;
+}
+
+=== embed javascript src/page.mjs
+export const embedJson = (value) =>
+  JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+
+=== ci yaml .github/workflows/ci.yml
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: node scripts/build-examples.mjs --check

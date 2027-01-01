@@ -1,0 +1,14 @@
+id,generation,parent,island,mutation,train,holdout,lines,outcome
+c0000,0,,seed,Best fit (seed),4.20,4.24,3,seed
+c0147,6,c0000,A,Penalise small leftovers,3.61,3.66,7,milestone
+c0162,6,c0000,B,Random tie-break,4.18,4.21,5,archived
+c0233,9,c0147,A,Tune the penalty weight,3.55,3.63,7,archived
+c0341,14,c0147,A,Reward exact fits,3.08,3.12,10,milestone
+c0358,14,c0233,C,Lookup table of item sizes,2.91,4.87,41,overfit
+c0420,18,c0341,B,Scale by bin capacity,3.02,3.09,11,archived
+c0533,23,c0341,B,Crossover with island C,2.79,2.84,14,milestone
+c0561,23,c0358,C,Extend the lookup table,2.74,4.95,58,overfit
+c0618,27,c0533,B,Smooth the penalty,2.77,2.83,13,archived
+c0754,33,c0533,A,Remember the item distribution,2.58,2.62,16,milestone
+c0790,35,c0754,A,Cache the running mean,2.58,2.62,19,archived
+c0846,37,c0754,A,Remove a dead branch,2.56,2.60,15,winner

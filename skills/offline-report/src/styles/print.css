@@ -1,0 +1,16 @@
+@media print {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  @page { margin: 16mm 14mm; }
+  body { background: #fff; font-size: 10.5pt; }
+  .sidebar, .topbar, .skip, .pager, .player-bar, .player-tools, .graph-tools, .chart-tools, .table-tools, .table-foot, .code .icon-button, .viewer-head .icon-button, .tooltip, .tablist { display: none !important; }
+  main { margin: 0; padding: 0; }
+  .chapter + .chapter { break-before: page; }
+  .block, .callout, .stat { break-inside: avoid; }
+  .block:has(.table, .timeline, .sequence, .tree) { break-inside: auto; }
+  .sequence-scroll, .timeline, .viewer-body { max-height: none; overflow: visible; }
+  .sequence-sticky, .timeline-phase { position: static; }
+  .player-main { display: block !important; }
+  .inspector { height: auto !important; border-top: 1px solid var(--line); }
+  .tab-print-title { display: block; font-weight: 650; }
+  h1, h2, h3, figcaption { break-after: avoid; }
+}

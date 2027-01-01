@@ -1,0 +1,25 @@
+id,time,event,service,account,principal,source_ip,result,severity,target,record
+ct-01,2025-03-11T02:14:55Z,GetCallerIdentity,STS,111122223333,image-proxy-role,198.51.100.77,success,medium,arn:aws:sts::111122223333:assumed-role/image-proxy-role,records#ct-01
+ct-02,2025-03-11T02:15:20Z,ListAttachedRolePolicies,IAM,111122223333,image-proxy-role,198.51.100.77,denied,medium,role/image-proxy-role,
+ct-03,2025-03-11T02:15:48Z,ListBuckets,S3,111122223333,image-proxy-role,198.51.100.77,success,low,*,
+ct-04,2025-03-11T02:16:12Z,ListSecrets,Secrets Manager,111122223333,image-proxy-role,198.51.100.77,success,high,*,
+ct-05,2025-03-11T02:17:03Z,GetSecretValue,Secrets Manager,111122223333,image-proxy-role,198.51.100.77,success,high,secret:app/image-proxy/signing-key,
+ct-06,2025-03-11T02:17:09Z,GetSecretValue,Secrets Manager,111122223333,image-proxy-role,198.51.100.77,success,critical,secret:app/customer-db/admin,records#ct-06
+ct-07,2025-03-11T02:17:15Z,GetSecretValue,Secrets Manager,111122223333,image-proxy-role,198.51.100.77,success,high,secret:app/mailer/smtp,
+ct-08,2025-03-11T02:17:22Z,GetSecretValue,Secrets Manager,111122223333,image-proxy-role,198.51.100.77,denied,medium,secret:platform/root-ca,
+ct-09,2025-03-11T02:17:30Z,GetSecretValue,Secrets Manager,111122223333,image-proxy-role,198.51.100.77,success,high,secret:app/payments/webhook,
+ct-10,2025-03-11T02:24:41Z,DescribeDBInstances,RDS,111122223333,image-proxy-role,203.0.113.42,success,medium,*,
+ct-11,2025-03-11T02:26:18Z,DescribeSecurityGroups,EC2,111122223333,image-proxy-role,203.0.113.42,success,low,*,
+ct-12,2025-03-11T02:29:07Z,AuthorizeSecurityGroupIngress,EC2,111122223333,image-proxy-role,203.0.113.42,success,critical,sg-0a11example (tcp/5432 from 198.51.100.77/32),records#ct-12
+ct-13,2025-03-11T02:31:36Z,ModifyDBInstance,RDS,111122223333,image-proxy-role,203.0.113.42,success,critical,db:customer-db (PubliclyAccessible=true),
+ct-14,2025-03-11T03:29:50Z,ModifyDBInstance,RDS,111122223333,image-proxy-role,203.0.113.42,success,high,db:customer-db (PubliclyAccessible=false),
+ct-15,2025-03-11T03:30:12Z,RevokeSecurityGroupIngress,EC2,111122223333,image-proxy-role,203.0.113.42,success,high,sg-0a11example,
+ct-16,2025-03-11T03:32:44Z,ListRoles,IAM,111122223333,image-proxy-role,203.0.113.118,denied,medium,*,
+ct-17,2025-03-11T03:33:10Z,AssumeRole,STS,444455556666,image-proxy-role,203.0.113.118,denied,high,role/OrganizationAccountAccessRole,
+ct-18,2025-03-11T03:34:02Z,AssumeRole,STS,444455556666,image-proxy-role,203.0.113.118,success,critical,role/deploy-maintenance,records#ct-18
+ct-19,2025-03-11T03:35:11Z,DescribeInstances,EC2,444455556666,deploy-maintenance,203.0.113.118,success,medium,*,
+ct-20,2025-03-11T03:36:20Z,StopLogging,CloudTrail,444455556666,deploy-maintenance,203.0.113.118,denied,critical,trail/org-trail,
+ct-21,2025-03-11T03:37:05Z,ModifyInstanceAttribute,EC2,444455556666,deploy-maintenance,203.0.113.118,success,critical,i-0b1llingexample (disableApiTermination=false),
+ct-22,2025-03-11T03:38:12Z,TerminateInstances,EC2,444455556666,deploy-maintenance,203.0.113.118,success,critical,i-0b1llingexample,records#ct-22
+ct-23,2025-03-11T03:39:40Z,DeleteSnapshot,EC2,444455556666,deploy-maintenance,203.0.113.118,denied,critical,snap-0bac4upexample,
+ct-24,2025-03-11T04:13:02Z,GetSecretValue,Secrets Manager,111122223333,image-proxy-role,198.51.100.77,denied,medium,secret:app/customer-db/admin,
