@@ -2,7 +2,7 @@
 title: Inside offline-report
 subtitle: How the report compiler in this repository is built, and where its code needs attention.
 author: Maintainers
-version: 1.0.0
+version: 1.1.0
 tags: ["Codebase review", "Measured data"]
 ---
 
@@ -24,7 +24,7 @@ The compiler turns Markdown into one HTML file with no dependencies to install. 
 }
 ```
 
-The browser runtime is the largest area. Shared code has the most branching for its size, because it holds the syntax highlighter.
+The core, which includes the command line, and the browser runtime are the largest areas. Shared code has the most branching for its size, because it holds the syntax highlighter.
 
 :::columns
 ==
@@ -180,23 +180,26 @@ Code under `shared/` runs on both sides. That is why a number looks the same in 
   "layout": { "direction": "LR" },
   "nodes": [
     { "id": "push", "label": "Push or pull request", "kind": "git" },
-    { "id": "n20", "label": "Node 20", "sublabel": "npm test", "kind": "test" },
-    { "id": "n22", "label": "Node 22", "sublabel": "npm test", "kind": "test" },
+    { "id": "n20", "label": "Node 20", "sublabel": "unit and browser", "kind": "test" },
+    { "id": "n22", "label": "Node 22", "sublabel": "unit and browser", "kind": "test" },
     { "id": "stale", "label": "Examples current?", "kind": "decision" },
     { "id": "ok", "label": "Ready to merge", "kind": "end", "status": "success" },
-    { "id": "fail", "label": "Rebuild examples", "kind": "build", "status": "warning" }
+    { "id": "fail", "label": "Rebuild examples", "kind": "build", "status": "warning" },
+    { "id": "evals", "label": "Evals", "sublabel": "size, speed, layout", "kind": "metric" }
   ],
   "edges": [
     { "from": "push", "to": "n20" },
     { "from": "push", "to": "n22" },
     { "from": "n20", "to": "stale" },
     { "from": "n22", "to": "stale" },
-    { "from": "stale", "to": "ok", "label": "yes" },
+    { "from": "stale", "to": "evals", "label": "yes" },
+    { "from": "evals", "to": "ok", "label": "no regressions" },
     { "from": "stale", "to": "fail", "label": "no" }
   ],
   "steps": [
-    { "title": "Run the same tests on both versions", "focus": ["n20", "n22"], "payloads": [{ "ref": "code#ci", "lines": "13,19" }] },
-    { "title": "Check the committed reports", "focus": ["stale-ok", "stale-fail"], "description": "Builds are reproducible, so a rebuilt example must equal the committed file byte for byte.", "payloads": [{ "ref": "code#ci", "lines": "20" }] }
+    { "title": "Run the same tests on both versions", "focus": ["n20", "n22"], "payloads": [{ "ref": "code#ci", "lines": "13,21" }] },
+    { "title": "Check the committed reports", "focus": ["stale-evals", "stale-fail"], "description": "Builds are reproducible, so a rebuilt example must equal the committed file byte for byte.", "payloads": [{ "ref": "code#ci", "lines": "21" }] },
+    { "title": "Compare with earlier runs", "focus": ["evals-ok"], "description": "Each report is measured again. A clearly larger file or a diagram with more crossing lines fails the run." }
   ]
 }
 ```

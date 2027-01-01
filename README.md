@@ -2,13 +2,77 @@
 
 Generate single HTML page reports for illustrating infrastructure, code designs, security breaches, and other system designs.
 
-You, or an AI agent, write Markdown with JSON blocks. A compiler turns it into one `.html` file that works without a network: architecture diagrams, sequence diagrams, step-by-step playthroughs, charts, timelines, trees and searchable tables. Open it from disk, attach it to a ticket or archive it.
+You, or an AI agent, write Markdown with data blocks. `offline-report` turns it into one `.html` file that works without a network: architecture diagrams, sequence diagrams, step-by-step playthroughs, charts, timelines, trees and searchable tables. Open it from disk, attach it to a ticket or archive it.
 
 ![A breach report, stepping through the attack](docs/breach.png)
 
-It needs Node 20 or newer. There is nothing to install: no packages, no CDN, no bundler.
+## Install
 
-## Example reports
+You need Git and [Node.js](https://nodejs.org) 20 or newer. There are no packages to install.
+
+```sh
+git clone https://github.com/thiezn/offline-reports.git ~/offline-reports
+node ~/offline-reports/skills/offline-report/bin/offline-report.mjs setup
+```
+
+`setup` links the `offline-report` command into `~/.local/bin` and, if needed, adds that folder to your PATH in your shell's startup file. Open a new terminal, then check it:
+
+```sh
+offline-report --help
+```
+
+Use `setup --dry-run` to see what it would change, or `setup --no-modify-path` to edit PATH yourself. On Windows, `setup` creates the command and shows the folder to add to PATH.
+
+### Add the skill to your AI agent
+
+```sh
+offline-report install-skill                          # Claude Code, all projects
+offline-report install-skill --project path/to/repo   # Claude Code, one project
+offline-report install-skill --dir path/to/skills     # any other agent's skills folder
+```
+
+Start a new agent session and ask for what you need, for example: "Write an offline report about last night's outage from these logs."
+
+### Update
+
+```sh
+offline-report update
+```
+
+This pulls the newest version into your clone and refreshes the skill if it is installed for all projects. For skills installed with `--project` or `--dir`, run the same `install-skill` command again. A skill you have edited is never overwritten unless you add `--force`.
+
+### Uninstall
+
+```sh
+offline-report uninstall
+```
+
+This removes the command, its PATH lines and the skill. Delete the clone yourself.
+
+## Write a report by hand
+
+```sh
+offline-report init my-report                     # creates my-report/report.md
+offline-report build my-report/report.md --watch  # builds my-report/report.html on every save
+```
+
+| Command | Does |
+|---|---|
+| `init <directory>` | Creates a small starter report |
+| `build <report.md>` | Writes the HTML file, or nothing if there are errors |
+| `validate <report.md>` | Checks the report only |
+| `example <type>` | Prints a working example of a block, such as `graph` or `chart` |
+| `schema <type>` | Lists every property of a block |
+
+`offline-report <command> --help` explains all options. Mistakes are reported with their line and a suggestion:
+
+```text
+error  report.md:7  block "flow" at /edges/0/to: unknown node or group "databse". Did you mean "database"?
+```
+
+Further reading: [authoring guide](skills/offline-report/references/authoring.md), [an example of every block](skills/offline-report/references/blocks.md), [outlines per kind of report](skills/offline-report/references/recipes.md).
+
+## Examples
 
 Each folder holds the Markdown, the data and the built report. Download a `report.html` and open it.
 
@@ -22,49 +86,59 @@ Each folder holds the Markdown, the data and the built report. Download a `repor
 
 All but `codebase-health` use invented data.
 
-## Use it as an agent skill
+## Keep in mind
 
-The skill is the self-contained folder [`skills/offline-report`](skills/offline-report). In this repository Claude Code finds it through `.claude/skills`. To use it elsewhere, copy the folder:
+- **Redact before you build.** Every dataset a report refers to is embedded whole, including columns that are not displayed.
+- Reports make no network requests; a content security policy blocks them. HTML in Markdown and data is shown as text and never run, so hostile payloads are safe to include as evidence.
+- Diagrams read best with fewer than about 15 nodes.
 
-```sh
-cp -r skills/offline-report ~/.claude/skills/
-```
+## Test and evaluate
 
-Then ask for what you need, for example: "Write an offline report about last night's outage from these logs."
-
-## Use it by hand
+One script runs everything: unit tests, browser tests, a check that the example reports are current, and the evals.
 
 ```sh
-node skills/offline-report/bin/offline-report.mjs init my-report
-node skills/offline-report/bin/offline-report.mjs build my-report/report.md --watch
+node scripts/check.mjs           # the full suite, under a minute
+node scripts/check.mjs --quick   # without the evals
 ```
 
-| Command | Does |
+The browser tests and page timings need Chromium through Playwright, which is used for testing only. Without it they are skipped, and the script says so. To add it:
+
+```sh
+npm install --no-save playwright && npx playwright install chromium
+```
+
+### Evals
+
+Evals build ten reports (the five examples, the block reference, and four generated ones, such as a 5,000-row table and a 72-node graph) and measure:
+
+| Column | Meaning |
 |---|---|
-| `build <report.md> [-o file]` | Writes the HTML. Nothing is written if there are errors. |
-| `validate <report.md> [--json]` | Checks only |
-| `schema [type]` | Prints the JSON Schema of a block |
-| `init <directory>` | Creates a starter report |
+| build, command | Time to compile, and time for the whole command |
+| file, gzip | Size of the HTML file, plain and compressed |
+| crossings | Lines that cross in diagrams; fewer is clearer |
+| open, switch | Time to open the page, and to move to its slowest chapter |
+| skill text | How much an agent has to read |
 
-Mistakes are reported with their exact line and a suggestion:
-
-```text
-error  report.md:14  block "flow" at /edges/0/to: unknown node or group "databse". Did you mean "database"?
-```
-
-Documentation: [authoring](skills/offline-report/references/authoring.md), [a working example of every block](skills/offline-report/references/blocks.md), [outlines per type of report](skills/offline-report/references/recipes.md).
-
-## Security
-
-- Reports make no network requests. A content security policy blocks them and allows only the report's own script.
-- HTML in Markdown and data is shown as text, never run, so hostile payloads are safe to include as evidence.
-- Every dataset a report refers to is embedded whole, including columns that are not displayed. Redact the data before you build.
-
-## Development
+Every run is compared with the last saved one. A clear rise is a regression and makes the script fail. Times are compared only with runs from the same kind of machine.
 
 ```sh
-npm test                 # unit tests, plus browser tests if Playwright is available
-npm run build:examples   # rebuild the example reports
+node scripts/eval.mjs                          # measure and compare
+node scripts/eval.mjs --save                   # also store the run
+node scripts/eval.mjs --label before-refactor  # store it under a name
+node scripts/eval.mjs list
+node scripts/eval.mjs compare before-refactor last
 ```
 
-The reports in `examples/` are committed, and a test fails when they are out of date. To refresh the figures of `codebase-health`, run `node examples/codebase-health/collect.mjs` first.
+Runs are stored in [`evals/history.json`](evals/history.json). Saving keeps the newest 30, plus every labelled run. To delete more:
+
+```sh
+node scripts/eval.mjs prune --keep 10
+node scripts/eval.mjs prune --before 2026-01-01
+node scripts/eval.mjs delete before-refactor
+```
+
+### Changing the code
+
+- After a change to the compiler, run `npm run build:examples`; the built examples are committed.
+- To refresh the figures in `codebase-health`, run `node examples/codebase-health/collect.mjs` first.
+- After an intended change in size or speed, save a run and commit `evals/history.json`.

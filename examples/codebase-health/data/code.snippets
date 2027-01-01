@@ -204,5 +204,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: npm test
-      - run: node scripts/build-examples.mjs --check
+      # For the tests only. The tool itself has no dependencies.
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: node scripts/check.mjs --require-browser

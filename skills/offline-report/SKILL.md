@@ -1,31 +1,30 @@
 ---
 name: offline-report
-description: Builds a polished, interactive, single-file HTML report that works offline. Use it for security breach post-mortems, infrastructure or cloud design reviews, codebase and architecture walkthroughs, AI or data pipeline evaluations, and explainers of technical concepts, or whenever someone wants architecture diagrams, sequence diagrams, step-by-step playthroughs, charts, timelines or searchable tables in one shareable file.
+description: Builds one self-contained, interactive HTML report from Markdown and data, with architecture and sequence diagrams, step-by-step playthroughs, timelines, charts, trees and searchable tables. Use it for incident and breach post-mortems, architecture, cloud or codebase reviews, pipeline and benchmark evaluations, and technical explainers, and whenever someone wants to visualise a system, walk others through an event, or share findings as a single file, even if they do not say "report" or "offline". Not for Word, PDF or slide files, or for live dashboards.
 ---
 
 # Offline report
 
-You write a Markdown file with JSON blocks. A compiler checks it strictly and produces one `.html` file with no external requests. It needs Node 20 or newer and nothing else.
+Write `report.md` with JSON blocks; the compiler validates it and writes one HTML file. It needs Node 20+, no packages and no network.
 
-`offline-report` below stands for `node <this skill's directory>/bin/offline-report.mjs`.
+Run every command as `node <directory of this SKILL.md>/bin/offline-report.mjs <command>`, shortened to `offline-report` below.
 
 ## Workflow
 
-1. **Collect the facts.** Use the logs, code, configuration and numbers you were given. Put raw evidence and figures in dataset files next to the report; let blocks point to them. Never invent evidence. Label illustrative data as such in the report.
-2. **Decide the story.** Write one sentence the reader should remember, then choose chapters that support it. `references/recipes.md` has an outline per type of report.
-3. **Create the file**: `offline-report init <directory>` writes a small starter.
-4. **Write it.** See the block table below. For every property of a block, run `offline-report schema <type>`. `references/blocks.md` has a working example of each.
-5. **Check it**: `offline-report validate report.md`. Errors name the line, the property and the likely fix. Repair them all; none can be ignored.
-6. **Build it**: `offline-report build report.md` writes `report.html`.
-7. **Look at it.** If a browser is available, open every chapter, play every walkthrough and check one narrow and one dark view. Fix crowded diagrams and steps that do not explain themselves.
+1. **Collect facts** from the material you were given. Save logs, code and figures as dataset files beside the report and point blocks at them: the reader can then check the evidence, and the numbers cannot drift from the text. Never invent evidence; label illustrative data as such.
+2. **Plan**: write the one sentence the reader should remember, then only the chapters that support it. Outlines per kind of report: [references/recipes.md](references/recipes.md).
+3. **Start** with `offline-report init <directory>`.
+4. **Write.** Before the first use of a block type, run `offline-report example <type>`; for all its properties, `offline-report schema <type>`. Do not guess properties: unknown ones are errors.
+5. **Validate** with `offline-report validate report.md` and fix everything it lists. Each message gives the line and often the fix. Repeat until it is clean.
+6. **Build** with `offline-report build report.md`.
+7. **Look at it.** If you have a browser, screenshot every chapter and a few steps, also at 390 px wide. Validation cannot see a crowded diagram or a step that explains nothing. Without a browser, say that you did not check the look.
 
-## A minimal report
+## Shape of a report
 
 ````markdown
 ---
 title: Checkout latency review
 subtitle: Why the 95th percentile doubled, and what brings it back.
-date: 2025-03-28
 ---
 
 # Summary {icon=document}
@@ -50,35 +49,37 @@ W12,830
 ```
 ````
 
-Each `#` heading is a chapter with its own page; `##` headings appear under it in the sidebar. `references/authoring.md` covers Markdown, datasets, references, computed values, tabs, themes and links.
+- `#` starts a chapter with its own page; `##` is a section in the sidebar.
+- `"data": "latency"` names a dataset. `latency#W12` is one row, `latency#W12/p95` one value.
+- `{{...}}` computes from data, so text, chart and table agree.
 
-## Blocks
+Read [references/authoring.md](references/authoring.md) when you need dataset files and formats, payload references, tabs and columns, callouts, links to steps, themes, or what `focus` and `set` accept.
 
-| Block | Use it for |
+## Choose a block
+
+| Block | For |
 |---|---|
-| `block:graph` | Infrastructure, flowcharts, pipelines, dependencies, state machines |
-| `block:sequence` | Who sends what to whom, in order |
-| `block:timeline` | Events with exact times |
-| `block:chart` | Bar, line, combo and pie charts |
-| `block:table` | Anything the reader may want to sort, search or export |
-| `block:tree` | File trees and other hierarchies, with metrics |
-| `block:stats` | Three to five headline figures |
-| `block:payload` | Code, requests, logs and configuration |
-| `block:playthrough` | One walkthrough across several of the blocks above |
+| `graph` | Infrastructure, flows, dependencies, state machines |
+| `sequence` | Who sends what to whom, in order |
+| `timeline` | Events with exact times |
+| `chart` | Bar, line, combo, pie |
+| `table` | Rows to sort, search or export |
+| `tree` | Files and other hierarchies, with metrics |
+| `stats` | Three to five headline figures |
+| `payload` | Code, requests, logs, configuration |
+| `playthrough` | One walkthrough across several blocks above |
 
-Every diagram, chart, table, tree and timeline accepts `steps`. A step has a `title`, a `description`, the ids to `focus`, and `payloads` with the raw evidence. Plain Markdown tables also become searchable, sortable tables.
+All but `stats` and `payload` take `steps`: each has a `title`, a `description`, the ids to `focus`, and `payloads` with the raw evidence.
 
-## What makes a report good
+## Judgement
 
-- **Lead with the conclusion.** The first chapter gives the outcome, its size and the decision needed.
-- **Write titles that state the finding**: "Latency doubled in week 12", not "Latency chart".
-- **Give each step one idea.** Say what happens and why it matters, and attach the request, log line or code that proves it. Five to eight steps suit most walkthroughs.
-- **Compute numbers from data** with `{{dataset | sum:field}}` instead of typing them, so that text, chart and table always agree.
-- **Keep diagrams under about 15 nodes.** Split larger ones, or show detail in a second diagram.
-- **Define nodes in reading order** and group them by account, network or package. Layout is automatic; change `direction` before reaching for `"type": "manual"`.
-- **Use `status` for meaning only**: danger for compromised, success for fixed.
-- **Prefer one value axis.** Use a right-hand axis only when two units must be compared over the same period.
+- Put the outcome, its size and the decision needed in the first chapter.
+- Let titles state the finding: "Latency doubled in week 12", not "Latency chart".
+- Give a step one idea: what happens, why it matters, and the log line, request or code that proves it. Five to eight steps suit most walkthroughs.
+- Keep a graph under about 15 nodes; split it otherwise. Define nodes in reading order, because the automatic layout follows it.
+- Use `status` only for meaning, such as danger for compromised.
+- Avoid a second value axis unless two units must be compared over the same period.
 
-## Before sharing
+## Before handing it over
 
-Every dataset that a block, link or payload refers to is embedded **whole**, including rows and columns that are not displayed. Anyone with the file can read them. Remove secrets, tokens and personal data from the dataset itself; hiding a column is not enough.
+Every dataset that anything in the report refers to is embedded **whole**, including rows and columns that are not displayed. Remove secrets and personal data from the dataset itself. Tell the user where the HTML file is, and which data is illustrative or inferred.

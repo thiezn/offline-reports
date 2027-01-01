@@ -245,6 +245,6 @@ test('command line: exit codes, output and schema', (t) => {
   const report = JSON.parse(out);
   assert.equal(report.ok, false);
   assert.equal(report.diagnostics[0].line, 7);
-  for (const type of Object.keys(BLOCK_SCHEMAS)) assert.equal(JSON.parse(run('schema', type).out).title, `block:${type}`);
+  for (const type of Object.keys(BLOCK_SCHEMAS)) assert.equal(JSON.parse(run('schema', type, '--json').out).title, `block:${type}`);
   assert.equal(run('schema', 'nope').code, 2);
 });

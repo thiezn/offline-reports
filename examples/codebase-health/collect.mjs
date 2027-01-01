@@ -16,7 +16,7 @@ const source = new Map(files.map((name) => [name, readFileSync(path.join(skill, 
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|'(?:\\.|[^'\\\n])*'/gm, (match) => (match[0] === "'" ? "''" : ''));
 
 // Coverage of the modules that run in Node; browser modules are exercised by test/browser.test.mjs instead.
-const lcov = spawnSync(process.execPath, ['--test', '--experimental-test-coverage', '--test-reporter=lcov', 'test/source.test.mjs', 'test/layout.test.mjs', 'test/build.test.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout;
+const lcov = spawnSync(process.execPath, ['--test', '--experimental-test-coverage', '--test-reporter=lcov', 'test/source.test.mjs', 'test/layout.test.mjs', 'test/build.test.mjs', 'test/docs.test.mjs', 'test/install.test.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout;
 const coverage = new Map();
 for (const record of lcov.split('end_of_record')) {
   const file = record.match(/^SF:(.*)$/m)?.[1];

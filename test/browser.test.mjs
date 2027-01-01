@@ -1,21 +1,13 @@
 // Drives the built reports in Chromium. Skipped when Playwright is not installed; it is not a dependency.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from '../scripts/chromium.mjs';
 import { block, build, dataset } from './helpers.mjs';
 
-const chromium = (() => {
-  for (const base of [import.meta.url, '/']) {
-    try {
-      return createRequire(base)('playwright').chromium;
-    } catch { /* try the next place */ }
-  }
-  return null;
-})();
 const examples = fileURLToPath(new URL('../examples/', import.meta.url));
 
 describe('in a browser', { concurrency: 4, skip: chromium ? false : 'Playwright is not installed' }, () => {
