@@ -59,7 +59,7 @@ test('comparison flags real changes only', () => {
 });
 
 test('times are not compared without a run from the same machine', () => {
-  const rows = compare(run(2, { build_ms: 900 }), run(1), null);
+  const rows = compare(run(2, { build_ms: 900 }), run(1), undefined);
   assert.equal(rows.find((row) => row.metric === 'build_ms').verdict, null);
   assert.equal(rows.find((row) => row.metric === 'html_bytes').verdict, 'same');
 });

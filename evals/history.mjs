@@ -39,8 +39,8 @@ export function findRun(runs, wanted) {
 
 export const sameMachine = (a, b) => ['cpu', 'cores', 'platform', 'node'].every((key) => a.machine[key] === b.machine[key]);
 
-/** Every metric of `run` with its earlier value and a verdict: same, better, worse, or null if not comparable. */
-export function compare(run, earlier, earlierTimed = earlier) {
+/** Every metric of `run` with its earlier value and a verdict: same, better, worse, or null if not comparable. Without `earlierTimed`, times are not compared. */
+export function compare(run, earlier, earlierTimed) {
   const rows = [];
   for (const section of ['cases', 'skill']) {
     for (const [name, now] of Object.entries(run[section] ?? {})) {
