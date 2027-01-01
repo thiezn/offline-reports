@@ -6,6 +6,8 @@ You, or an AI agent, write Markdown with data blocks. `offline-report` turns it 
 
 ![A breach report, stepping through the attack](docs/breach.png)
 
+[Watch the 30-second demo](docs/offline-report-demo.mp4)
+
 ## Install
 
 You need Git and [Node.js](https://nodejs.org) 20 or newer. There are no packages to install.
@@ -195,5 +197,6 @@ node scripts/eval.mjs delete before-refactor
 ### Changing the code
 
 - After a change to the compiler, run `npm run build:examples`; the built examples are committed.
+- `node docs/video/build.mjs` records the demo video again from the built examples. It needs Playwright and ffmpeg.
 - To refresh the figures in `codebase-health`, run `node examples/codebase-health/collect.mjs` first.
 - After an intended change in size or speed, save a run and commit `evals/history.json`.
