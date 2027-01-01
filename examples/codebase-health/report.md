@@ -2,7 +2,7 @@
 title: Inside offline-report
 subtitle: How the report compiler in this repository is built, and where its code needs attention.
 author: Maintainers
-version: 1.1.0
+version: 1.2.0
 tags: ["Codebase review", "Measured data"]
 ---
 

@@ -61,6 +61,7 @@ offline-report build my-report/report.md --watch  # builds my-report/report.html
 | `init <directory>` | Creates a small starter report |
 | `build <report.md>` | Writes the HTML file, or nothing if there are errors |
 | `validate <report.md>` | Checks the report only |
+| `redact <file>...` | Replaces secrets in files with markers, [see below](#redact-secrets) |
 | `example <type>` | Prints a working example of a block, such as `graph` or `chart` |
 | `schema <type>` | Lists every property of a block |
 
@@ -71,6 +72,41 @@ error  report.md:7  block "flow" at /edges/0/to: unknown node or group "databse"
 ```
 
 Further reading: [authoring guide](skills/offline-report/references/authoring.md), [an example of every block](skills/offline-report/references/blocks.md), [outlines per kind of report](skills/offline-report/references/recipes.md).
+
+## Redact secrets
+
+Logs, configuration and captured requests often contain live credentials. `redact` replaces the ones it recognises with a marker that says what was there:
+
+```sh
+offline-report redact data/access.log --dry-run               # list what it finds, change nothing
+offline-report redact data/access.log -o data/redacted.log    # write a redacted copy
+offline-report redact report.md data/*.json                   # change the files themselves
+```
+
+```text
+before  Authorization: Bearer eyJhbGciOi...   aws_access_key_id=AKIA...
+after   Authorization: Bearer [REDACTED_JWT_TOKEN]   aws_access_key_id=[REDACTED_AWS_ACCESS_KEY]
+```
+
+**It only runs when you ask for it.** `build` and `validate` never redact, because a report may show dummy credentials on purpose, for example to explain an attack. Redact the Markdown and data files before you build; a built HTML report is refused.
+
+| Area | Recognised |
+|---|---|
+| HTTP | Basic, Bearer, DPoP, Digest, Negotiate, NTLM, OAuth 1 and other `Authorization` schemes; API key headers; session cookies; JSON Web Tokens; SAML messages; passwords in URLs and `curl -u` |
+| AWS | Access key IDs, secret keys, session tokens, request and presigned URL signatures, Bedrock API keys |
+| Google Cloud | API keys, OAuth client secrets, access and refresh tokens, service account keys, HMAC keys, signed URL signatures |
+| Azure | Storage, Cosmos DB, Service Bus, Event Hubs, IoT, Redis, Search, Functions, API Management and Container Registry keys; Entra client secrets and refresh tokens; SAS signatures; DevOps tokens |
+| Other services | GitHub, GitLab, Slack, Discord, Telegram, Stripe, OpenAI, Anthropic, Hugging Face, npm, PyPI, NuGet, Docker, Vault, Terraform, Atlassian, Databricks, DigitalOcean, Grafana, New Relic, SendGrid, Twilio, Shopify |
+| Anything | Private keys, and values named `password`, `secret`, `token`, `api_key` and the like |
+
+Know its limits:
+
+- **Changing a file in place cannot be undone.** Start with `--dry-run`, or keep the original with `-o`.
+- **It can miss secrets**: unknown formats without a telling name, passwords that contain spaces, and CSV columns where only the header says `password`. Read the result before you share it.
+- It does not remove personal data, account numbers, host names or IP addresses.
+- If a real secret was exposed, revoke it. Redacting a copy does not make it safe again.
+
+The formats come from the vendors' documentation, Microsoft's [security-utilities](https://github.com/microsoft/security-utilities) for Azure, and the rules of [gitleaks](https://github.com/gitleaks/gitleaks).
 
 ## Examples
 
@@ -88,7 +124,7 @@ All but `codebase-health` use invented data.
 
 ## Keep in mind
 
-- **Redact before you build.** Every dataset a report refers to is embedded whole, including columns that are not displayed.
+- **Redact before you build.** Every dataset a report refers to is embedded whole, including columns that are not displayed. [`redact`](#redact-secrets) helps with credentials.
 - Reports make no network requests; a content security policy blocks them. HTML in Markdown and data is shown as text and never run, so hostile payloads are safe to include as evidence.
 - Diagrams read best with fewer than about 15 nodes.
 

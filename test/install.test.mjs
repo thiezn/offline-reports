@@ -191,7 +191,7 @@ test('help: every command explains itself and its options', (t) => {
   const overview = run('--help');
   assert.equal(overview.code, 0);
   const commands = [...overview.out.matchAll(/^ {2}([a-z][a-z-]+)/gm)].map((match) => match[1]);
-  assert.deepEqual(commands, ['init', 'build', 'validate', 'schema', 'example', 'setup', 'install-skill', 'update', 'uninstall']);
+  assert.deepEqual(commands, ['init', 'build', 'validate', 'redact', 'schema', 'example', 'setup', 'install-skill', 'update', 'uninstall']);
   for (const command of commands) {
     const { code, out } = run(command, '--help');
     assert.equal(code, 0, command);

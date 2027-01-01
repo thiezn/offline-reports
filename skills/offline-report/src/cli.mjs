@@ -6,6 +6,7 @@ import { buildReport } from './build.mjs';
 import { suggest } from './diagnostics.mjs';
 import { hasInstalledSkill, InstallError, installSkill, pull, setup, system, uninstall } from './install.mjs';
 import { outline } from './outline.mjs';
+import { redact } from './redact.mjs';
 import { BLOCK_SCHEMAS, FRONTMATTER_SCHEMA } from './schema/blocks.mjs';
 import { VERSION } from './version.mjs';
 
@@ -37,6 +38,15 @@ const COMMANDS = {
     about: 'Reports every mistake with its line and, where possible, a suggested fix.',
     options: { root: ROOT, strict: STRICT, json: JSON_OUT },
     examples: ['offline-report validate report.md --strict'], run: compile,
+  },
+  redact: {
+    group: 'Write reports', args: '<file>...', summary: 'Replace secrets in files with markers',
+    about: 'Replaces passwords, keys and tokens with markers such as [REDACTED_AWS_ACCESS_KEY] or [REDACTED_JWT_TOKEN], in the files themselves. This cannot be undone: try --dry-run first, or write to another file with --out. It knows common formats only, so read the result before you share it. Nothing else redacts: build and validate never do.',
+    options: {
+      out: { type: 'string', short: 'o', value: '<file>', about: 'Write the result here and leave the original alone. For one input file' },
+      'dry-run': { type: 'boolean', about: 'List what would be replaced and change nothing' },
+    },
+    examples: ['offline-report redact data/access.log --dry-run', 'offline-report redact data/access.log -o data/access.redacted.log', 'offline-report redact report.md data/*.json'], run: redactFiles,
   },
   schema: {
     group: 'Look things up', args: '[type]', summary: 'Show the properties of a block type',
@@ -154,10 +164,10 @@ export function main(argv, { stdout = process.stdout, stderr = process.stderr, a
     }
     const { values, positionals } = parsed;
     if (values.help) return print(helpFor(name)), 0;
-    const allowed = command.args ? 1 : 0;
+    const allowed = command.args.endsWith('...') ? Infinity : command.args ? 1 : 0;
     if (positionals.length > allowed) throw new UsageError(`unexpected argument "${positionals[allowed]}"`);
     if (command.args.startsWith('<') && !positionals.length) throw new UsageError(`"${name}" needs ${command.args}`);
-    return command.run({ name, target: positionals[0], values, print, complain, at });
+    return command.run({ name, target: positionals[0], targets: positionals, values, print, complain, at });
   } catch (error) {
     // Problems with files and permissions are the user's to solve, so they need no stack trace.
     if (error instanceof InstallError || (error.syscall && error.code)) return complain(error.message), 1;
@@ -203,6 +213,33 @@ function compile({ name: command, target, values, print, complain }) {
     });
   }
   return code;
+}
+
+function redactFiles({ targets, values, print }) {
+  const dryRun = values['dry-run'];
+  if (values.out !== undefined && targets.length > 1) throw new UsageError('--out works with one input file');
+  // Read everything first, so that a mistake in one name leaves all files untouched.
+  const files = [...new Set(targets)].map((file) => {
+    if (!existsSync(file) || !statSync(file).isFile()) throw new UsageError(`no such file: ${file}`);
+    const bytes = readFileSync(file);
+    if (bytes.includes(0)) throw new InstallError(`${file} is not a plain text file (UTF-16 is not supported); nothing was changed`);
+    const encoding = Buffer.from(bytes.toString('utf8')).equals(bytes) ? 'utf8' : 'latin1';
+    const text = bytes.toString(encoding);
+    if (text.includes('id="report-data"') && /^\s*<!doctype html/i.test(text)) throw new InstallError(`${file} is a built report; redact its Markdown and data files, then build it again. Nothing was changed`);
+    return { file, encoding, ...redact(text) };
+  });
+  for (const { file, encoding, text, findings } of files) {
+    for (const { kind, line } of findings) print(`${file}:${line}  ${kind}`);
+    const out = values.out ?? file;
+    if (!dryRun && (findings.length || values.out !== undefined)) {
+      mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+      writeFileSync(out, text, encoding);
+    }
+    const count = `${findings.length} secret${findings.length === 1 ? '' : 's'}`;
+    print(!findings.length ? `${file}: no known secrets found${!dryRun && values.out !== undefined ? `; copied to ${out}` : ''}` : dryRun ? `${file}: would replace ${count}` : `${out}: replaced ${count}`);
+  }
+  if (files.some(({ findings }) => findings.length) && !dryRun) print('Check the result: secrets in unknown formats are not found.');
+  return 0;
 }
 
 function blockType(type, types) {

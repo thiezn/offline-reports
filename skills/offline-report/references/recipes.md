@@ -12,7 +12,7 @@ Chapter outlines that work. Drop what the material does not support. Complete ve
 6. **Evidence**: the full log in `block:table`, with `detail` for the raw record.
 7. **Remediation**: a table with owner, state and due date, and the corrected configuration in tabs.
 
-State what is known, what is inferred and what is missing. Redact credentials in the data, not only on screen.
+State what is known, what is inferred and what is missing. Redact real credentials in the data, not only on screen: `offline-report redact <file> -o <copy>`.
 
 ## Codebase review
 

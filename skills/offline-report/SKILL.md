@@ -82,4 +82,8 @@ All but `stats` and `payload` take `steps`: each has a `title`, a `description`,
 
 ## Before handing it over
 
-Every dataset that anything in the report refers to is embedded **whole**, including rows and columns that are not displayed. Remove secrets and personal data from the dataset itself. Tell the user where the HTML file is, and which data is illustrative or inferred.
+Every dataset that anything in the report refers to is embedded **whole**, including rows and columns that are not displayed. Remove personal data and secrets from the dataset itself.
+
+For secrets, `offline-report redact <file>... --dry-run` lists credentials in known formats; without `--dry-run` it replaces them in place with markers such as `[REDACTED_JWT_TOKEN]`, which cannot be undone. Use `-o <file>` to keep the original. Nothing redacts by default, because reports may show dummy credentials on purpose. So look at each finding: redact real ones, keep deliberate dummies, and ask the user when you cannot tell. Work on copies of the user's evidence, never the originals. Unknown formats are missed, so read the data as well.
+
+Tell the user where the HTML file is, which data is illustrative or inferred, and what was redacted.
