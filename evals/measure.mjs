@@ -107,7 +107,8 @@ export async function measurePage(browser, output) {
     await page.setViewportSize({ width: 390, height: 800 });
     for (const target of visits.targets) {
       await page.evaluate((hash) => (location.hash = hash), target);
-      await page.waitForTimeout(20);
+      // Charts take their new width while a frame is prepared, so look after one has been drawn. A fixed delay can be too short.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (extra > 0) problems.push(`${target} scrolls sideways by ${extra} px on a phone`);
     }
