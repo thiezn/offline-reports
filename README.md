@@ -10,16 +10,26 @@ You, or an AI agent, write Markdown with data blocks. `offline-report` turns it 
 
 You need Git and [Node.js](https://nodejs.org) 20 or newer. There are no packages to install.
 
-```sh
-git clone https://github.com/thiezn/offline-reports.git ~/offline-reports
-node ~/offline-reports/skills/offline-report/bin/offline-report.mjs setup
-```
+1. Go to the folder where you keep your projects or tools, and clone the repository there:
 
-`setup` links the `offline-report` command into `~/.local/bin` and, if needed, adds that folder to your PATH in your shell's startup file. Open a new terminal, then check it:
+   ```sh
+   git clone https://github.com/thiezn/offline-reports.git
+   cd offline-reports
+   ```
 
-```sh
-offline-report --help
-```
+2. Run the setup from inside the clone:
+
+   ```sh
+   node bin/offline-report.mjs setup
+   ```
+
+3. Open a new terminal. The command now works from any folder:
+
+   ```sh
+   offline-report --help
+   ```
+
+`setup` puts a link named `offline-report` in `~/.local/bin`, which it creates if needed, and adds that folder to your PATH in your shell's startup file. The tool itself stays in your clone, so keep the clone. If you move it, run the setup again from its new place.
 
 Use `setup --dry-run` to see what it would change, or `setup --no-modify-path` to edit PATH yourself. On Windows, `setup` creates the command and shows the folder to add to PATH.
 
@@ -39,7 +49,7 @@ Start a new agent session and ask for what you need, for example: "Write an offl
 offline-report update
 ```
 
-This pulls the newest version into your clone and refreshes the skill if it is installed for all projects. For skills installed with `--project` or `--dir`, run the same `install-skill` command again. A skill you have edited is never overwritten unless you add `--force`.
+You can run this from any folder. It pulls the newest version into your clone and refreshes the skill if it is installed for all projects. For skills installed with `--project` or `--dir`, run the same `install-skill` command again. A skill you have edited is never overwritten unless you add `--force`.
 
 ### Uninstall
 

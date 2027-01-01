@@ -43,6 +43,25 @@ test('after setup, a new shell finds the command and it works', posix, (t) => {
   assert.match(run('uninstall').out, /nothing to remove/);
 });
 
+test('the install steps in the README work, in any folder', posix, (t) => {
+  const { home, env } = sandbox(t);
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+  const install = readme.slice(readme.indexOf('## Install'), readme.indexOf('### Add the skill'));
+  const steps = [...install.matchAll(/^ *```sh\n([\s\S]*?)^ *```/gm)].map((match) => match[1].replace(/^ +/gm, ''));
+  assert.equal(steps.length, 3);
+  assert.doesNotMatch(steps.join(''), /~/, 'the reader chooses the folder');
+  // Stands in for the download: the files of this working copy.
+  const clone = `mkdir offline-reports && cp -R ${['bin', 'skills', 'package.json'].map((name) => `"${path.join(root, name)}"`).join(' ')} offline-reports`;
+  assert.match(steps[0], /^git clone https:\S+\/offline-reports\.git$/m);
+  const folder = path.join(home, 'my tools');
+  mkdirSync(folder);
+  execFileSync('bash', ['-ec', steps[0].replace(/^git clone .*$/m, () => clone) + steps[1]], { env, cwd: folder, stdio: 'pipe' });
+  const help = execFileSync('bash', ['--rcfile', path.join(home, '.bashrc'), '-ic', steps[2]], { env, cwd: home, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  assert.match(help, /Usage: offline-report/);
+  assert.equal(realpathSync(path.join(home, '.local/bin/offline-report')), path.join(folder, 'offline-reports/skills/offline-report/bin/offline-report.mjs'));
+});
+
 test('setup picks the startup file of each shell', posix, (t) => {
   for (const [shell, file] of [['/bin/zsh', '.zshrc'], ['/usr/bin/fish', '.config/fish/config.fish'], ['/bin/dash', '.profile']]) {
     const { home, run } = sandbox(t, { shell });

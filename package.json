@@ -1,10 +1,10 @@
 {
   "name": "offline-reports",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Compiles Markdown and data into single-file, offline, interactive HTML reports.",
   "type": "module",
-  "bin": { "offline-report": "skills/offline-report/bin/offline-report.mjs" },
+  "bin": { "offline-report": "bin/offline-report.mjs" },
   "scripts": {
     "test": "node --test",
     "check": "node scripts/check.mjs",
