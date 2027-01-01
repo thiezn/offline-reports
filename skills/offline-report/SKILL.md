@@ -1,6 +1,7 @@
 ---
 name: offline-report
 description: Builds one self-contained, interactive HTML report from Markdown and data, with architecture and sequence diagrams, step-by-step playthroughs, timelines, charts, trees and searchable tables. Use it for incident and breach post-mortems, architecture, cloud or codebase reviews, pipeline and benchmark evaluations, and technical explainers, and whenever someone wants to visualise a system, walk others through an event, or share findings as a single file, even if they do not say "report" or "offline". Not for Word, PDF or slide files, or for live dashboards.
+license: MIT
 ---
 
 # Offline report

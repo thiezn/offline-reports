@@ -2,6 +2,7 @@
   "name": "offline-reports",
   "version": "1.4.0",
   "private": true,
+  "license": "MIT",
   "description": "Compiles Markdown and data into single-file, offline, interactive HTML reports.",
   "type": "module",
   "bin": { "offline-report": "bin/offline-report.mjs" },

@@ -200,3 +200,7 @@ node scripts/eval.mjs delete before-refactor
 - `node docs/video/build.mjs` records the demo video again from the built examples. It needs Playwright and ffmpeg.
 - To refresh the figures in `codebase-health`, run `node examples/codebase-health/collect.mjs` first.
 - After an intended change in size or speed, save a run and commit `evals/history.json`.
+
+## License
+
+[MIT](LICENSE)
