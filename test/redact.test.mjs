@@ -229,3 +229,43 @@ test('the command: in place, to another file, dry run, several files and mistake
   assert.equal(run().code, 2);
   assert.equal(run(log, other, '-o', copy).code, 2);
 });
+
+test('build warns per file and type, and neither changes nor blocks anything', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'offline-report-warn-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const report = path.join(dir, 'report.md');
+  const log = `id,line\n${Array.from({ length: 500 }, (_, i) => `${i},key ${aws}`).join('\n')}\n500,${jwt}\n`;
+  writeFileSync(path.join(dir, 'log.csv'), log);
+  writeFileSync(path.join(dir, 'sum.csv'), `id,n,key\n1,2,${aws}\n`);
+  writeFileSync(path.join(dir, 'unused.csv'), `id,key\n1,${aws}\n`);
+  const source = (key) => `---\ntitle: T\n---\n# A\n\nUses ${key} and {{sum | sum:n}}.\n\n\`\`\`block:table\n{ "id": "t", "data": "log" }\n\`\`\`\n\n\`\`\`block:table\n{ "id": "u", "data": "again" }\n\`\`\`\n\n`
+    + ['log src=log.csv', 'again src=log.csv', 'sum src=sum.csv'].map((info) => `\`\`\`dataset id=${info}\n\`\`\`\n`).join('\n');
+  const run = (...argv) => {
+    let out = '';
+    let err = '';
+    const code = main(argv, { stdout: { write: (text) => (out += text) }, stderr: { write: (text) => (err += text) } });
+    assert.ok(!(out + err).includes(aws));
+    return { code, out, err };
+  };
+  writeFileSync(report, source(aws));
+  const strict = run('build', report, '--strict');
+  assert.equal(strict.code, 0);
+  assert.deepEqual(strict.err.split('\n').slice(0, 2), [
+    `warning  ${report}  possible credentials: 1 AWS_ACCESS_KEY`,
+    // Embedded twice, reported once. The sums are computed at build time, so sum.csv is not in the report.
+    `warning  ${path.join(dir, 'log.csv')}  possible credentials: 500 AWS_ACCESS_KEY, 1 JWT_TOKEN`,
+  ]);
+  assert.equal(strict.err.trim().split('\n').length, 3, 'short, however many there are');
+  assert.match(strict.out, /possible credentials\)/);
+  assert.ok(readFileSync(path.join(dir, 'report.html'), 'utf8').includes(aws));
+  assert.equal(readFileSync(path.join(dir, 'log.csv'), 'utf8'), log);
+  assert.deepEqual(JSON.parse(run('build', report, '--json').out).credentials, [
+    { file: report, types: { AWS_ACCESS_KEY: 1 } }, { file: path.join(dir, 'log.csv'), types: { AWS_ACCESS_KEY: 500, JWT_TOKEN: 1 } },
+  ]);
+  assert.equal(run('validate', report).err, '');
+
+  run('redact', report, path.join(dir, 'log.csv'));
+  const clean = run('build', report);
+  assert.equal(clean.err, '');
+  assert.doesNotMatch(clean.out, /credentials/);
+});

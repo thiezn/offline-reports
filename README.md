@@ -69,7 +69,7 @@ offline-report build my-report/report.md --watch  # builds my-report/report.html
 | Command | Does |
 |---|---|
 | `init <directory>` | Creates a small starter report |
-| `build <report.md>` | Writes the HTML file, or nothing if there are errors |
+| `build <report.md>` | Writes the HTML file, or nothing if there are errors. Warns about credentials |
 | `validate <report.md>` | Checks the report only |
 | `redact <file>...` | Replaces secrets in files with markers, [see below](#redact-secrets) |
 | `example <type>` | Prints a working example of a block, such as `graph` or `chart` |
@@ -98,7 +98,14 @@ before  Authorization: Bearer eyJhbGciOi...   aws_access_key_id=AKIA...
 after   Authorization: Bearer [REDACTED_JWT_TOKEN]   aws_access_key_id=[REDACTED_AWS_ACCESS_KEY]
 ```
 
-**It only runs when you ask for it.** `build` and `validate` never redact, because a report may show dummy credentials on purpose, for example to explain an attack. Redact the Markdown and data files before you build; a built HTML report is refused.
+**It only runs when you ask for it.** `build` and `validate` never redact, because a report may show dummy credentials on purpose, for example to explain an attack. `build` does warn about what it finds, per file and type, in the report and in every data file it embeds:
+
+```text
+warning  my-report/report.md  possible credentials: 6 AWS_ACCESS_KEY, 1 JWT_TOKEN
+warning  my-report/data/access.log  possible credentials: 214 HTTP_BEARER_TOKEN
+```
+
+These warnings do not fail the build, not even with `--strict`. To see the lines, use `redact <file> --dry-run`. Redact the Markdown and data files before you build; a built HTML report is refused.
 
 | Area | Recognised |
 |---|---|

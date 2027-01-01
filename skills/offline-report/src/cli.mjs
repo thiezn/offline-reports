@@ -6,7 +6,7 @@ import { buildReport } from './build.mjs';
 import { suggest } from './diagnostics.mjs';
 import { hasInstalledSkill, InstallError, installSkill, pull, setup, system, uninstall } from './install.mjs';
 import { outline } from './outline.mjs';
-import { redact } from './redact.mjs';
+import { countSecrets, redact } from './redact.mjs';
 import { BLOCK_SCHEMAS, FRONTMATTER_SCHEMA } from './schema/blocks.mjs';
 import { VERSION } from './version.mjs';
 
@@ -26,7 +26,7 @@ const COMMANDS = {
   },
   build: {
     group: 'Write reports', args: '<report.md>', summary: 'Turn a report into one HTML file',
-    about: 'Checks the report and writes a self-contained HTML file. With any error, nothing is written.',
+    about: 'Checks the report and writes a self-contained HTML file. With any error, nothing is written. Warns about credentials in the report and in the data files it embeds, with a count per type; it never changes them, and --strict ignores them, because they may be dummies.',
     options: {
       out: { type: 'string', short: 'o', value: '<file>', about: 'Output file. Default: the report path, ending in .html' },
       root: ROOT, strict: STRICT, watch: { type: 'boolean', short: 'w', about: 'Build again whenever report.md changes' }, json: JSON_OUT,
@@ -179,13 +179,18 @@ export function main(argv, { stdout = process.stdout, stderr = process.stderr, a
 
 const printAll = (lines, print) => (lines.forEach((line) => print(line)), 0);
 
+/** Files that seem to hold credentials, with a count per type. */
+const credentialsIn = (files) => files.map(({ file, text }) => ({ file, types: Object.fromEntries(countSecrets(text)) })).filter(({ types }) => Object.keys(types).length);
+
 function compile({ name: command, target, values, print, complain }) {
   if (!existsSync(target) || !statSync(target).isFile()) throw new UsageError(`no such file: ${target}`);
   const plural = (list, noun) => `${list.length} ${noun}${list.length === 1 ? '' : 's'}`;
   const run = () => {
-    const { html, diagnostics } = buildReport(readFileSync(target, 'utf8'), { file: target, rootDir: values.root });
+    const source = readFileSync(target, 'utf8');
+    const { html, diagnostics, sources } = buildReport(source, { file: target, rootDir: values.root });
     const failed = !html || (values.strict && diagnostics.warnings.length > 0);
-    if (values.json) print(JSON.stringify({ ok: !failed, diagnostics: diagnostics.sorted() }, null, 2));
+    const credentials = command === 'build' && !failed ? credentialsIn([{ file: target, text: source }, ...sources.map(({ src, text }) => ({ file: path.resolve(src) === src ? src : path.join(path.dirname(target), src), text }))]) : [];
+    if (values.json) print(JSON.stringify({ ok: !failed, diagnostics: diagnostics.sorted(), ...(command === 'build' ? { credentials } : {}) }, null, 2));
     else if (diagnostics.items.length) complain(diagnostics.format());
     const counts = `${plural(diagnostics.errors, 'error')}, ${plural(diagnostics.warnings, 'warning')}`;
     if (failed) {
@@ -200,7 +205,11 @@ function compile({ name: command, target, values, print, complain }) {
     if (path.resolve(out) === path.resolve(target)) throw new UsageError('the output would overwrite the source');
     mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     writeFileSync(out, html);
-    if (!values.json) print(`${out} (${Math.ceil(Buffer.byteLength(html) / 1024)} KB, ${counts})`);
+    if (!values.json) {
+      for (const { file, types } of credentials) complain(`warning  ${file}  possible credentials: ${Object.entries(types).map(([kind, count]) => `${count} ${kind}`).join(', ')}`);
+      if (credentials.length) complain('         Anyone with the report can read these. Dummies are fine; replace real ones with "offline-report redact", then build again.');
+      print(`${out} (${Math.ceil(Buffer.byteLength(html) / 1024)} KB, ${counts}${credentials.length ? ', possible credentials' : ''})`);
+    }
     return 0;
   };
   const code = run();

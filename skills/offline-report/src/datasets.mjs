@@ -74,7 +74,7 @@ export class Datasets {
       }
     }
 
-    const dataset = { id, key, format, line: node.line, lang: lang ? languageName(lang) : undefined };
+    const dataset = { id, key, format, source: src && { src, text }, line: node.line, lang: lang ? languageName(lang) : undefined };
     if (lang && !dataset.lang) diagnostics.error(`unknown language "${lang}"`, where);
     try {
       dataset.value = parseDataset(text.replace(/\r\n/g, '\n'), format);

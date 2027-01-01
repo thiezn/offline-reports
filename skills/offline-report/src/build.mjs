@@ -24,7 +24,8 @@ const BLOCK_TYPES = Object.keys(BLOCK_SCHEMAS);
  *
  * @param {string} source Markdown
  * @param {{ file?: string, rootDir?: string }} options `file` locates relative paths; `rootDir` bounds them
- * @returns {{ html: string|null, diagnostics: Diagnostics }} html is null when there are errors
+ * @returns {{ html: string|null, diagnostics: Diagnostics, sources?: { src: string, text: string }[] }}
+ *   html is null when there are errors; sources are the data files that the HTML embeds
  */
 export function buildReport(source, { file = 'report.md', rootDir } = {}) {
   const diagnostics = new Diagnostics(file);
@@ -59,7 +60,7 @@ export function buildReport(source, { file = 'report.md', rootDir } = {}) {
     scriptHash: createHash('sha256').update(script).digest('base64'),
     data: { datasets: report.embeddedDatasets(), blocks: report.models(), links: report.linkedPayloads },
   });
-  return { html, diagnostics };
+  return { html, diagnostics, sources: report.embeddedSources() };
 }
 
 class Report {
@@ -163,6 +164,11 @@ class Report {
       if (!this.datasets.used.has(dataset.id)) this.diagnostics.warn('this dataset is never used and was left out of the report', { line: dataset.line, block: dataset.id });
     }
     return Object.fromEntries([...this.datasets.byId.values()].filter(({ id }) => this.embedded.has(id)).map(({ id, value }) => [id, value]));
+  }
+
+  embeddedSources() {
+    const sources = [...this.datasets.byId.values()].filter(({ id, source }) => source && this.embedded.has(id)).map(({ source }) => source);
+    return [...new Map(sources.map((source) => [source.src, source])).values()];
   }
 
   /* ----------------------------------------------------------- rendering */

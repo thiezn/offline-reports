@@ -9,8 +9,17 @@ const IS_OR_SPACE = String.raw`(?:${IS}|\s{1,8}${QUOTE})`;
 const AWS_ID = '(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}';
 const GCP_ID = 'GOOG(?:[A-Z0-9]{57}|[A-Z0-9]{20})';
 
+/** The longest text that every match of a pattern contains, if it is easy to tell. Looking for it first is far quicker. */
+function fixedText(body) {
+  const rest = body
+    .replace(/(?:\(\?:[^()]*\)|\[[^\]]*\]|\\d|\\?.(?=[{?*]))(?:\{[^}]*\}|[?*+])?/g, '\n')
+    .replace(/\\([.+])/g, (_, symbol) => symbol);
+  if (/[()|{}\\?*]/.test(rest)) return '';
+  return rest.split('\n').reduce((best, part) => (part.length > best.length ? part : best), '');
+}
+
 /** A secret recognised by its own format. */
-const token = (kind, body, after = '[A-Za-z0-9]') => ({ kind, pattern: new RegExp(`${START}(?<secret>${body})(?!${after})`, 'gd') });
+const token = (kind, body, after = '[A-Za-z0-9]') => ({ kind, needs: fixedText(body), pattern: new RegExp(`${START}(?<secret>${body})(?!${after})`, 'gd') });
 /** A secret recognised by what stands before it. */
 const after = (kind, before, body, options = {}) => ({ kind, pattern: new RegExp(`${before}(?<secret>${body})`, `gd${options.exact ? '' : 'i'}`), ...options });
 
@@ -145,6 +154,7 @@ const isPlaceholder = (value) => PLACEHOLDERS.some((pattern) => pattern.test(val
 export function findSecrets(text) {
   const found = [];
   for (const rule of RULES) {
+    if (rule.needs && !text.includes(rule.needs)) continue;
     for (const match of text.matchAll(rule.pattern)) {
       const [offset] = match.indices.groups.secret;
       const hits = rule.inside ? [...match.groups.secret.matchAll(rule.inside)].map((hit) => ({ value: hit.groups.secret, start: offset + hit.indices.groups.secret[0] })) : [{ value: match.groups.secret, start: offset }];
@@ -183,6 +193,13 @@ export function redact(text) {
     position = end;
   }
   return { text: out + text.slice(position), findings };
+}
+
+/** How many secrets of each kind the text holds, most frequent first: [[kind, count], ...]. */
+export function countSecrets(text) {
+  const counts = new Map();
+  for (const { kind } of findSecrets(text)) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return [...counts].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1));
 }
 
 export const KINDS = [...new Set(RULES.map((rule) => rule.kind))];
