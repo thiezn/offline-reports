@@ -36,10 +36,12 @@ Use `setup --dry-run` to see what it would change, or `setup --no-modify-path` t
 ### Add the skill to your AI agent
 
 ```sh
-offline-report install-skill                          # Claude Code, all projects
-offline-report install-skill --project path/to/repo   # Claude Code, one project
-offline-report install-skill --dir path/to/skills     # any other agent's skills folder
+offline-report install-skill                          # all projects: ~/.agents/skills
+offline-report install-skill --project path/to/repo   # one project: path/to/repo/.agents/skills
+offline-report install-skill --dir path/to/skills     # any other skills folder
 ```
+
+Many agents share the `.agents/skills` folder. Claude Code only reads `.claude/skills`, so if you use Claude Code, the first two commands also add a link there that points to the skill. A copy that an older version put in `.claude/skills` is replaced by that link.
 
 Start a new agent session and ask for what you need, for example: "Write an offline report about last night's outage from these logs."
 

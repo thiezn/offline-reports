@@ -70,14 +70,14 @@ const COMMANDS = {
     run: ({ values, at, print }) => printAll(setup(at, { force: values.force, dryRun: values['dry-run'], modifyPath: !values['no-modify-path'] }), print),
   },
   'install-skill': {
-    group: 'Install', args: '', summary: 'Install the skill for Claude Code or another agent',
-    about: 'Copies the skill to ~/.claude/skills (or $CLAUDE_CONFIG_DIR/skills), so that every project can use it. Run again to refresh the copy. Copies with local changes are not overwritten.',
+    group: 'Install', args: '', summary: 'Install the skill for your AI agents',
+    about: 'Copies the skill to ~/.agents/skills, the folder that many agents share, so that every project can use it. Claude Code does not read that folder, so if you have Claude Code, this also links the copy in ~/.claude/skills (or $CLAUDE_CONFIG_DIR/skills). Run again to refresh the copy. Copies with local changes are not overwritten.',
     options: {
-      project: { type: 'string', value: '<dir>', about: 'Install into <dir>/.claude/skills, for that project only' },
-      dir: { type: 'string', value: '<dir>', about: 'Install into another skills folder, for other agents' },
+      project: { type: 'string', value: '<dir>', about: 'Install into <dir>/.agents/skills, for that project only' },
+      dir: { type: 'string', value: '<dir>', about: 'Install into another skills folder, without a link' },
       force: { type: 'boolean', about: 'Overwrite local changes or an unknown folder' }, 'dry-run': DRY,
     },
-    examples: ['offline-report install-skill', 'offline-report install-skill --project .', 'offline-report install-skill --dir ~/.agents/skills'],
+    examples: ['offline-report install-skill', 'offline-report install-skill --project .', 'offline-report install-skill --dir ~/my-agent/skills'],
     run: ({ values, at, print }) => {
       if (values.project !== undefined && values.dir !== undefined) throw new UsageError('use either --project or --dir, not both');
       return printAll(installSkill(at, { project: values.project, dir: values.dir, force: values.force, dryRun: values['dry-run'], version: VERSION }), print);
@@ -85,7 +85,7 @@ const COMMANDS = {
   },
   update: {
     group: 'Install', args: '', summary: 'Fetch the newest version and refresh the installed skill',
-    about: 'Runs "git pull --ff-only" in the clone that the command comes from, then refreshes the skill in ~/.claude/skills if it was installed there. Skills installed with --project or --dir need install-skill again.',
+    about: 'Runs "git pull --ff-only" in the clone that the command comes from, then refreshes the skill if it was installed for all projects. Skills installed with --project or --dir need install-skill again.',
     examples: ['offline-report update'],
     run: ({ at, print }) => {
       const { before, after } = pull(at);

@@ -1,6 +1,6 @@
 {
   "name": "offline-reports",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Compiles Markdown and data into single-file, offline, interactive HTML reports.",
   "type": "module",

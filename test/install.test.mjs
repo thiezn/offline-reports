@@ -1,7 +1,7 @@
 // Runs the real command in a throwaway home directory.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -11,6 +11,8 @@ import { VERSION } from '../skills/offline-report/src/version.mjs';
 
 const SKILL = fileURLToPath(new URL('../skills/offline-report/', import.meta.url));
 const BIN = path.join(SKILL, 'bin/offline-report.mjs');
+// The file that setup extends for bash: new terminals on macOS start login shells, which do not read .bashrc.
+const STARTUP = process.platform === 'darwin' ? '.bash_profile' : '.bashrc';
 const posix = { skip: process.platform === 'win32' ? 'POSIX shells only' : false };
 
 function sandbox(t, { shell = '/bin/bash', bin = BIN } = {}) {
@@ -23,22 +25,22 @@ function sandbox(t, { shell = '/bin/bash', bin = BIN } = {}) {
     const { status, stdout, stderr } = spawnSync(process.execPath, [bin, ...args], { env, encoding: 'utf8', cwd: home });
     return { code: status, out: stdout, err: stderr };
   };
-  return { home, env, run, skill: path.join(home, '.claude/skills/offline-report') };
+  return { home, env, run, skill: path.join(home, '.agents/skills/offline-report') };
 }
 
 test('after setup, a new shell finds the command and it works', posix, (t) => {
   const { home, env, run } = sandbox(t);
-  writeFileSync(path.join(home, '.bashrc'), 'export KEEP=1');
+  writeFileSync(path.join(home, STARTUP), 'export KEEP=1');
   assert.equal(run('setup').code, 0);
-  const found = execFileSync('bash', ['--rcfile', path.join(home, '.bashrc'), '-ic', 'command -v offline-report && offline-report --version && echo $KEEP'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const found = execFileSync('bash', ['--rcfile', path.join(home, STARTUP), '-ic', 'command -v offline-report && offline-report --version && echo $KEEP'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert.equal(found, `${home}/.local/bin/offline-report\n${VERSION}\n1\n`);
 
-  const before = readFileSync(path.join(home, '.bashrc'), 'utf8');
+  const before = readFileSync(path.join(home, STARTUP), 'utf8');
   assert.equal(run('setup').code, 0);
-  assert.equal(readFileSync(path.join(home, '.bashrc'), 'utf8'), before, 'a second run adds nothing');
+  assert.equal(readFileSync(path.join(home, STARTUP), 'utf8'), before, 'a second run adds nothing');
 
   assert.equal(run('uninstall').code, 0);
-  assert.equal(readFileSync(path.join(home, '.bashrc'), 'utf8'), 'export KEEP=1\n');
+  assert.equal(readFileSync(path.join(home, STARTUP), 'utf8'), 'export KEEP=1\n');
   assert.ok(!existsSync(path.join(home, '.local/bin/offline-report')));
   assert.match(run('uninstall').out, /nothing to remove/);
 });
@@ -57,7 +59,7 @@ test('the install steps in the README work, in any folder', posix, (t) => {
   const folder = path.join(home, 'my tools');
   mkdirSync(folder);
   execFileSync('bash', ['-ec', steps[0].replace(/^git clone .*$/m, () => clone) + steps[1]], { env, cwd: folder, stdio: 'pipe' });
-  const help = execFileSync('bash', ['--rcfile', path.join(home, '.bashrc'), '-ic', steps[2]], { env, cwd: home, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const help = execFileSync('bash', ['--rcfile', path.join(home, STARTUP), '-ic', steps[2]], { env, cwd: home, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert.match(help, /Usage: offline-report/);
   assert.equal(realpathSync(path.join(home, '.local/bin/offline-report')), path.join(folder, 'offline-reports/skills/offline-report/bin/offline-report.mjs'));
 });
@@ -78,11 +80,11 @@ test('setup respects PATH, --no-modify-path, --dry-run and files it did not make
   const { home, env, run } = sandbox(t);
   run('setup', '--dry-run');
   assert.deepEqual(readdirSync(home), []);
-  assert.match(run('setup', '--no-modify-path').out, /add this to .*\.bashrc/);
-  assert.ok(!existsSync(path.join(home, '.bashrc')));
+  assert.match(run('setup', '--no-modify-path').out, new RegExp(`add this to .*/\\${STARTUP}:`));
+  assert.ok(!existsSync(path.join(home, STARTUP)));
   env.PATH += `:${home}/.local/bin`;
   assert.match(run('setup').out, /already on PATH/);
-  assert.ok(!existsSync(path.join(home, '.bashrc')));
+  assert.ok(!existsSync(path.join(home, STARTUP)));
 
   const command = path.join(home, '.local/bin/offline-report');
   rmSync(command);
@@ -151,7 +153,8 @@ test('install-skill targets: project, directory, and mistakes', (t) => {
   const { home, run } = sandbox(t);
   mkdirSync(path.join(home, 'repo'));
   assert.equal(run('install-skill', '--project', 'repo').code, 0);
-  assert.ok(existsSync(path.join(home, 'repo/.claude/skills/offline-report/SKILL.md')));
+  assert.ok(existsSync(path.join(home, 'repo/.agents/skills/offline-report/SKILL.md')));
+  assert.ok(!existsSync(path.join(home, 'repo/.claude')), 'no Claude Code here');
   assert.equal(run('install-skill', '--dir', 'agent/skills').code, 0);
   assert.ok(existsSync(path.join(home, 'agent/skills/offline-report/SKILL.md')));
   assert.equal(run('install-skill', '--project', 'nowhere').code, 1);
@@ -161,6 +164,58 @@ test('install-skill targets: project, directory, and mistakes', (t) => {
   const at = system({ home, env: {} });
   assert.match(installSkill(at, { project: fileURLToPath(new URL('../', import.meta.url)), version: VERSION })[0], /already is this copy/);
   assert.throws(() => installSkill(at, { dir: path.join(SKILL, 'src'), version: VERSION }), /inside itself/);
+});
+
+test('with Claude Code, install-skill links the skill where it looks, and uninstall undoes that', posix, (t) => {
+  const { home, run, skill } = sandbox(t);
+  const link = path.join(home, '.claude/skills/offline-report');
+  mkdirSync(path.join(home, '.claude'));
+  run('install-skill', '--dry-run');
+  assert.ok(!existsSync(link) && !existsSync(skill));
+  assert.match(run('install-skill').out, /installed [^]*linked .* for Claude Code/);
+  assert.equal(realpathSync(link), skill);
+  assert.doesNotMatch(run('install-skill').out, /linked/, 'the link is already there');
+  assert.equal(realpathSync(link), skill);
+
+  // A project can be moved, and the link still works.
+  mkdirSync(path.join(home, 'repo'));
+  assert.equal(run('install-skill', '--project', 'repo').code, 0);
+  renameSync(path.join(home, 'repo'), path.join(home, 'moved'));
+  assert.equal(realpathSync(path.join(home, 'moved/.claude/skills/offline-report')), path.join(home, 'moved/.agents/skills/offline-report'));
+
+  assert.equal(run('uninstall').code, 0);
+  assert.ok(!lstatSync(link, { throwIfNoEntry: false }) && !existsSync(skill));
+
+  // Before 1.4.0 the copy itself was in the folder of Claude Code.
+  const old = () => run('install-skill', '--dir', '.claude/skills');
+  old();
+  assert.equal(run('install-skill').code, 0);
+  assert.equal(realpathSync(link), skill);
+  run('uninstall');
+  old();
+  run('uninstall');
+  assert.ok(!existsSync(link));
+  old();
+  appendFileSync(path.join(link, 'SKILL.md'), 'my notes');
+  assert.equal(run('install-skill').code, 1);
+  assert.ok(!existsSync(skill), 'a refusal changes nothing');
+  assert.match(run('uninstall').out, /kept/);
+  assert.match(readFileSync(path.join(link, 'SKILL.md'), 'utf8'), /my notes$/);
+  assert.equal(run('install-skill', '--force').code, 0);
+  assert.equal(realpathSync(link), skill);
+});
+
+test('one skills folder that links to the other stays as it is', posix, (t) => {
+  for (const [folder, pointer] of [['.agents', '.claude'], ['.claude', '.agents']]) {
+    const { home, run } = sandbox(t);
+    mkdirSync(path.join(home, folder, 'skills'), { recursive: true });
+    mkdirSync(path.join(home, pointer));
+    symlinkSync(path.join(home, folder, 'skills'), path.join(home, pointer, 'skills'));
+    for (let i = 0; i < 2; i++) assert.equal(run('install-skill').code, 0);
+    assert.ok(existsSync(path.join(home, '.claude/skills/offline-report/SKILL.md')));
+    assert.equal(run('uninstall').code, 0);
+    assert.deepEqual(readdirSync(path.join(home, folder, 'skills')), []);
+  }
 });
 
 test('an unwritable place gives a message, not a stack trace', { skip: process.getuid?.() === 0 || process.platform === 'win32' ? 'root can write anywhere' : false }, (t) => {

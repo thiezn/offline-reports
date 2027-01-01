@@ -21,7 +21,7 @@ export function system({ home = os.homedir(), env = process.env, platform = proc
   return {
     home, env, windows, source, binDir, platform,
     launcher: path.join(binDir, windows ? `${SKILL}.cmd` : SKILL),
-    skillsDir: path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'skills'),
+    claudeDir: env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     target: path.join(source, 'bin', 'offline-report.mjs'),
   };
 }
@@ -114,24 +114,62 @@ const receiptOf = (dir) => {
   }
 };
 
-const skillTarget = (at, { project, dir } = {}) =>
-  path.join(path.resolve(dir ?? (project !== undefined ? path.join(project, '.claude', 'skills') : at.skillsDir)), SKILL);
+/** The shared folder that most agents read, and the place where Claude Code looks instead. */
+function skillPlaces(at, { project, dir } = {}) {
+  if (dir !== undefined) return { target: path.resolve(dir, SKILL) };
+  const claudeDir = project === undefined ? at.claudeDir : path.resolve(project, '.claude');
+  const usesClaude = existsSync(at.claudeDir) || existsSync(claudeDir);
+  return {
+    target: path.resolve(project ?? at.home, '.agents', 'skills', SKILL),
+    ...(usesClaude && { link: path.join(claudeDir, 'skills', SKILL) }),
+  };
+}
 
-/** Copies the skill. An existing copy is replaced only if it is ours and unchanged, unless forced. */
+const pointsAt = (link, target) => lstatSync(link).isSymbolicLink() && real(path.resolve(real(path.dirname(link)), readlinkSync(link))) === real(target);
+
+/** Refuses to replace anything but an unchanged copy made by this tool. Returns whether there is one. */
+function checkReplaceable(target, force) {
+  if (!present(target)) return false;
+  const receipt = receiptOf(target);
+  if (force) return receipt !== null;
+  if (!receipt) throw new InstallError(`${target} exists and was not installed by this tool; use --force to replace it`);
+  if (fingerprint(target) !== receipt.sha256) throw new InstallError(`${target} has local changes; use --force to overwrite them`);
+  return true;
+}
+
+/** Copies the skill, and links to the copy for Claude Code. Existing files are replaced only if they are ours and unchanged, unless forced. */
 export function installSkill(at, { project, dir, force = false, dryRun = false, version } = {}) {
-  const target = skillTarget(at, { project, dir });
   if (project !== undefined && !existsSync(project)) throw new InstallError(`no such directory: ${project}`);
-  if (present(target) && real(target) === at.source) return [`${target} already is this copy of the skill`];
+  const { target, link } = skillPlaces(at, { project, dir });
   if (real(path.dirname(target)).startsWith(`${at.source}${path.sep}`)) throw new InstallError('the skill cannot be installed inside itself');
+  const isSource = present(target) && real(target) === at.source;
+  // Nothing to link if one skills folder is a link to the other.
+  const needsLink = link && real(path.dirname(link)) !== real(path.dirname(target)) && !(present(link) && (pointsAt(link, target) || real(link) === at.source));
+  // Check both places first, so that a refusal changes nothing.
+  const replaces = !isSource && checkReplaceable(target, force);
+  if (needsLink) checkReplaceable(link, force);
 
-  const receipt = present(target) ? receiptOf(target) : null;
-  if (present(target) && !force) {
-    if (!receipt) throw new InstallError(`${target} exists and was not installed by this tool; use --force to replace it`);
-    if (fingerprint(target) !== receipt.sha256) throw new InstallError(`${target} has local changes; use --force to overwrite them`);
+  const done = [];
+  if (isSource) done.push(`${target} already is this copy of the skill`);
+  else if (dryRun) done.push(`would have ${replaces ? 'updated' : 'installed'} ${target}`);
+  else {
+    copySkill(at, target, version);
+    done.push(`${replaces ? 'updated' : 'installed'} ${target} (version ${version})`);
   }
-  const verb = receipt ? 'updated' : 'installed';
-  if (dryRun) return [`would have ${verb} ${target}`];
+  if (needsLink) {
+    if (!dryRun) {
+      mkdirSync(path.dirname(link), { recursive: true });
+      rmSync(link, { recursive: true, force: true });
+      // A relative link keeps working when a project is moved or cloned. Windows junctions have to be absolute.
+      if (at.windows) symlinkSync(target, link, 'junction');
+      else symlinkSync(path.relative(real(path.dirname(link)), real(target)), link);
+    }
+    done.push(`${dryRun ? 'would have linked' : 'linked'} ${link} to it, for Claude Code`);
+  }
+  return done;
+}
 
+function copySkill(at, target, version) {
   // Build the copy next to the target, so that a failure never leaves half a skill.
   mkdirSync(path.dirname(target), { recursive: true });
   const staging = mkdtempSync(path.join(path.dirname(target), `.${SKILL}-`));
@@ -144,7 +182,6 @@ export function installSkill(at, { project, dir, force = false, dryRun = false, 
     rmSync(staging, { recursive: true, force: true });
     throw error;
   }
-  return [`${verb} ${target} (version ${version})`];
 }
 
 /* ---------------------------------------------------------------- update */
@@ -167,22 +204,28 @@ export function pull(at, { stdio = 'inherit' } = {}) {
   return { before, after: git('rev-parse', 'HEAD') };
 }
 
-export const hasInstalledSkill = (at) => receiptOf(skillTarget(at)) !== null;
+export const hasInstalledSkill = (at) => Object.values(skillPlaces(at)).some((place) => receiptOf(place) !== null);
 
 /* ------------------------------------------------------------- uninstall */
 
 export function uninstall(at, { force = false, dryRun = false } = {}) {
   const done = [];
   const verb = dryRun ? 'would remove' : 'removed';
-  const target = skillTarget(at);
-  if (present(target)) {
-    const receipt = receiptOf(target);
-    if (!receipt) done.push(`kept ${target}: not installed by this tool`);
-    else if (!force && fingerprint(target) !== receipt.sha256) done.push(`kept ${target}: it has local changes; use --force to remove it`);
-    else {
-      if (!dryRun) rmSync(target, { recursive: true });
-      done.push(`${verb} ${target}`);
-    }
+  const { target, link } = skillPlaces(at);
+  const removable = (place) => {
+    const receipt = receiptOf(place);
+    if (!receipt) done.push(`kept ${place}: not installed by this tool`);
+    else if (!force && fingerprint(place) !== receipt.sha256) done.push(`kept ${place}: it has local changes; use --force to remove it`);
+    else return true;
+    return false;
+  };
+  const linked = link && present(link) && pointsAt(link, target);
+  const places = present(target) && removable(target) ? [...(linked ? [link] : []), target] : [];
+  // Versions before 1.4.0 put a copy in the folder of Claude Code.
+  if (link && present(link) && !linked && real(link) !== real(target) && removable(link)) places.push(link);
+  for (const place of places) {
+    if (!dryRun) rmSync(place, { recursive: true });
+    done.push(`${verb} ${place}`);
   }
   if (present(at.launcher) && ownLauncher(at)) {
     if (!dryRun) rmSync(at.launcher);
