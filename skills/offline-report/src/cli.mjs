@@ -187,7 +187,7 @@ function compile({ name: command, target, values, print, complain }) {
   const plural = (list, noun) => `${list.length} ${noun}${list.length === 1 ? '' : 's'}`;
   const run = () => {
     const source = readFileSync(target, 'utf8');
-    const { html, diagnostics, sources } = buildReport(source, { file: target, rootDir: values.root });
+    const { html, diagnostics, sources, imageBytes } = buildReport(source, { file: target, rootDir: values.root });
     const failed = !html || (values.strict && diagnostics.warnings.length > 0);
     const credentials = command === 'build' && !failed ? credentialsIn([{ file: target, text: source }, ...sources.map(({ src, text }) => ({ file: path.resolve(src) === src ? src : path.join(path.dirname(target), src), text }))]) : [];
     if (values.json) print(JSON.stringify({ ok: !failed, diagnostics: diagnostics.sorted(), ...(command === 'build' ? { credentials } : {}) }, null, 2));
@@ -208,7 +208,7 @@ function compile({ name: command, target, values, print, complain }) {
     if (!values.json) {
       for (const { file, types } of credentials) complain(`warning  ${file}  possible credentials: ${Object.entries(types).map(([kind, count]) => `${count} ${kind}`).join(', ')}`);
       if (credentials.length) complain('         Anyone with the report can read these. Dummies are fine; replace real ones with "offline-report redact", then build again.');
-      print(`${out} (${Math.ceil(Buffer.byteLength(html) / 1024)} KB, ${counts}${credentials.length ? ', possible credentials' : ''})`);
+      print(`${out} (${Math.ceil(Buffer.byteLength(html) / 1024)} KB${imageBytes ? `, of which images ${Math.ceil(imageBytes / 1024)} KB` : ''}, ${counts}${credentials.length ? ', possible credentials' : ''})`);
     }
     return 0;
   };

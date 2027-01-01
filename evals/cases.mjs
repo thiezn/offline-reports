@@ -45,7 +45,7 @@ function fromFile(name, file, inputs = [file]) {
 
 export function loadCases() {
   const examples = path.join(root, 'examples');
-  const isInput = (file) => path.basename(file) === 'report.md' || path.relative(examples, file).split(path.sep)[1] === 'data';
+  const isInput = (file) => path.basename(file) === 'report.md' || ['data', 'images'].includes(path.relative(examples, file).split(path.sep)[1]);
   return [
     ...readdirSync(examples).sort().filter((name) => existsSync(path.join(examples, name, 'report.md')))
       .map((name) => fromFile(name, path.join(examples, name, 'report.md'), files(path.join(examples, name)).filter(isInput))),

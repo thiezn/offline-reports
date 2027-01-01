@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-U/6dOj3n8WCPuXxTGHPppAazu8qvOm9/7A0dFMV16qw='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-9oneG63yzCayq3IVWuYeu8tB6X26aomCvhFLmEVaWBw='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="offline-report">
 <title>How Raft survives losing its leader</title>
@@ -93,6 +93,10 @@ code { font: .88em/1.5 var(--mono); }
 blockquote { padding: 2px 0 2px 18px; border-left: 3px solid var(--line-2); color: var(--ink-2); }
 hr { margin: 34px 0; border: 0; border-top: 1px solid var(--line); }
 img { max-width: 100%; height: auto; border-radius: 8px; }
+.image { margin: 22px 0; }
+.image-zoom { display: block; max-width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); overflow: hidden; cursor: zoom-in; }
+.image-zoom img { display: block; max-height: 70vh; border-radius: 0; }
+.image figcaption { margin-top: 8px; font-size: 14px; color: var(--ink-2); max-width: 74ch; }
 .payload-link { padding: 0; border: 0; border-bottom: 1px dashed currentColor; background: none; color: var(--accent); text-align: left; }
 .tag { display: inline-block; padding: 0 7px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12px; line-height: 1.6; color: var(--ink-2); white-space: nowrap; }
 .callout { max-width: 78ch; margin: 20px 0; padding: 13px 18px; background: color-mix(in srgb, var(--status) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--status) 30%, var(--line)); border-radius: 9px; }
@@ -156,6 +160,10 @@ button.viewer-tab:only-child { cursor: default; color: var(--ink); }
 .tk-meta, .tk-punct { color: var(--tk-meta); }
 .payload-dialog { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 60px rgb(0 0 0 / .3); }
 .payload-dialog::backdrop { background: rgb(10 12 16 / .5); }
+.image-dialog { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 10px; background: var(--surface); overflow: hidden; cursor: zoom-out; }
+.image-dialog::backdrop { background: rgb(10 12 16 / .75); }
+.image-dialog img { display: block; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); }
+.image-dialog .icon-button { position: absolute; top: 8px; right: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 18px; }
 .payload-dialog .viewer { border-width: 1px 0 0; border-radius: 0; }
 .payload-dialog .viewer-body { max-height: 65vh; }
@@ -2645,25 +2653,43 @@ function activateChapter(chapter) {
   chapter.querySelectorAll('[data-block]').forEach(mountBlock);
   for (const [, player] of MOUNTED) player.stop?.();
 }
+let following;
+function scrollToStay(element, chapter) {
+  const mine = following = new ResizeObserver(() => element.scrollIntoView({ block: 'start' }));
+  element.scrollIntoView({ block: 'start' });
+  mine.observe(chapter);
+  setTimeout(() => mine.disconnect(), 1000);
+}
+for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(type, () => following?.disconnect(), { passive: true, capture: true });
 function navigate(hash, { scroll = true } = {}) {
   const [, id, step] = /^(.*?)(?:@(\d+))?$/.exec(hash);
   const element = id ? document.getElementById(id) : null;
   const chapter = element?.closest('.chapter') ?? chapters[0];
   activateChapter(chapter);
   closeMenu();
+  following?.disconnect();
   if (step) MOUNTED.get(id)?.go?.(Number(step) - 1);
   if (!scroll) return;
   const panel = element?.closest('[role="tabpanel"][hidden]');
   if (panel) document.getElementById(panel.getAttribute('aria-labelledby')).click();
   if (!element || element.classList.contains('chapter-title')) scrollTo({ top: 0 });
-  else element.scrollIntoView({ block: 'start' });
+  else scrollToStay(element, chapter);
   if (element?.matches('h1, .block')) element.focus({ preventScroll: true });
   trackSection();
+}
+
+function openImageDialog(image) {
+  const dialog = h('dialog', { class: 'image-dialog', 'aria-label': image.alt || 'Image', onclick: () => dialog.close(), onclose: () => dialog.remove() },
+    image.cloneNode(), iconButton('ui-close', 'Close'));
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 document.addEventListener('click', (event) => {
   const payload = event.target.closest('.payload-link');
   if (payload) return openPayloadDialog(REPORT.links[payload.dataset.payload]);
+  const zoom = event.target.closest('.image-zoom');
+  if (zoom) return openImageDialog(zoom.firstElementChild);
   const link = event.target.closest('a[href^="#"]');
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return undefined;
   if (link.classList.contains('skip')) return undefined;

@@ -16,7 +16,11 @@ import { NODE_KINDS } from './shared/icons.mjs';
 import { resolveTheme, themeCss } from './theme.mjs';
 
 const CALLOUTS = { note: 'info', tip: 'success', important: 'info', warning: 'warning', caution: 'danger' };
-const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.svg': 'image/svg+xml' };
+// Images quickly outweigh everything else in the file: the page itself is about 160 KB.
+const LARGE_IMAGE = 300 * 1024;
+const LARGE_IMAGES = 1024 * 1024;
+const kilobytes = (bytes) => `${Math.ceil(bytes / 1024)} KB`;
 const BLOCK_TYPES = Object.keys(BLOCK_SCHEMAS);
 
 /**
@@ -24,8 +28,9 @@ const BLOCK_TYPES = Object.keys(BLOCK_SCHEMAS);
  *
  * @param {string} source Markdown
  * @param {{ file?: string, rootDir?: string }} options `file` locates relative paths; `rootDir` bounds them
- * @returns {{ html: string|null, diagnostics: Diagnostics, sources?: { src: string, text: string }[] }}
- *   html is null when there are errors; sources are the data files that the HTML embeds
+ * @returns {{ html: string|null, diagnostics: Diagnostics, sources?: { src: string, text: string }[], imageBytes?: number }}
+ *   html is null when there are errors; sources are the data files that the HTML embeds;
+ *   imageBytes is what the images add to it
  */
 export function buildReport(source, { file = 'report.md', rootDir } = {}) {
   const diagnostics = new Diagnostics(file);
@@ -44,6 +49,7 @@ export function buildReport(source, { file = 'report.md', rootDir } = {}) {
   report.compile();
   const chapters = report.render(nodes, meta.title ?? 'Report');
   report.checkLinks();
+  report.checkImages();
 
   let theme;
   try {
@@ -60,7 +66,7 @@ export function buildReport(source, { file = 'report.md', rootDir } = {}) {
     scriptHash: createHash('sha256').update(script).digest('base64'),
     data: { datasets: report.embeddedDatasets(), blocks: report.models(), links: report.linkedPayloads },
   });
-  return { html, diagnostics, sources: report.embeddedSources() };
+  return { html, diagnostics, sources: report.embeddedSources(), imageBytes: report.imageBytes };
 }
 
 class Report {
@@ -75,6 +81,7 @@ class Report {
     this.links = [];
     this.linkedPayloads = {};
     this.tableCount = 0;
+    this.imageBytes = 0;
   }
 
   /* ---------------------------------------------------------- collection */
@@ -220,7 +227,10 @@ class Report {
   renderNode(node, sections) {
     const where = { line: node.line };
     switch (node.type) {
-      case 'paragraph': return `<p>${this.inline(node.text, where)}</p>`;
+      case 'paragraph': {
+        const html = this.inline(node.text, where);
+        return /^<img [^>]*>$/.test(html) ? this.renderFigure(html) : `<p>${html}</p>`;
+      }
       case 'rule': return '<hr>';
       case 'heading': {
         const html = this.inline(node.text, where);
@@ -251,6 +261,12 @@ class Report {
       case 'fence': return this.renderFence(node);
       default: throw new Error(`no renderer for node type "${node.type}"`);
     }
+  }
+
+  /** An image in a paragraph of its own: it can be enlarged, and its title becomes the caption. */
+  renderFigure(img) {
+    const [, caption] = / title="([^"]*)"/.exec(img) ?? [];
+    return `<figure class="image"><button type="button" class="image-zoom" title="Enlarge">${img.replace(/ title="[^"]*"/, '')}</button>${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`;
   }
 
   renderContainer(node, sections) {
@@ -331,7 +347,7 @@ class Report {
         }
       },
       link: (target) => this.link(target, where),
-      image: (src) => this.image(src, where),
+      image: (src, alt) => this.image(src, alt, where),
     });
   }
 
@@ -352,19 +368,30 @@ class Report {
     return null;
   }
 
-  image(src, where) {
+  image(src, alt, where) {
     const type = IMAGE_TYPES[path.extname(src).toLowerCase()];
-    if (/^data:image\//.test(src)) return src;
+    if (!alt.trim()) this.diagnostics.warn('this image has no description; write what it shows between the square brackets', where);
+    if (/^data:image\//.test(src)) return this.weigh(src, 'this image', where);
     if (/^[a-z]+:/i.test(src) || !type) {
       this.diagnostics.error(`image "${src}" must be a local ${Object.keys(IMAGE_TYPES).join(', ')} file, so that it can be embedded`, where);
       return null;
     }
     try {
-      return `data:${type};base64,${readReportFile(src, this.files, 'base64')}`;
+      return this.weigh(`data:${type};base64,${readReportFile(src, this.files, 'base64')}`, `image "${src}"`, where);
     } catch (error) {
       this.diagnostics.error(error.message, where);
       return null;
     }
+  }
+
+  weigh(uri, name, where) {
+    this.imageBytes += uri.length;
+    if (uri.length > LARGE_IMAGE) this.diagnostics.warn(`${name} adds ${kilobytes(uri.length)} to the report; crop it, scale it down or save it as WebP`, where);
+    return uri;
+  }
+
+  checkImages() {
+    if (this.imageBytes > LARGE_IMAGES) this.diagnostics.warn(`the images add ${kilobytes(this.imageBytes)} to the report; keep only those that a block cannot replace`);
   }
 
   checkLinks() {

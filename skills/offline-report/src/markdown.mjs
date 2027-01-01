@@ -254,7 +254,7 @@ const PUNCTUATION = /[!-/:-@[-`{-~\u00a1-\u00bf\u2010-\u2027\u2030-\u205e]/;
 /**
  * @param {object} hooks
  * @param {(target: string) => string|null} hooks.link  href for a link, or null to reject it
- * @param {(src: string) => string|null} hooks.image   data URI for an image, or null
+ * @param {(src: string, alt: string) => string|null} hooks.image   data URI for an image, or null
  * @param {(expression: string) => string} hooks.expression  text for a {{ }} expression
  */
 export function renderInline(source, hooks) {
@@ -287,7 +287,7 @@ export function renderInline(source, hooks) {
       plain += hooks.expression(match[1]);
       i += match[0].length;
     } else if (ch === '!' && rest[1] === '[' && (match = linkAt(source, i + 1))) {
-      const src = hooks.image(match.target);
+      const src = hooks.image(match.target, match.label);
       if (src) push(`<img src="${escapeHtml(src)}" alt="${escapeHtml(match.label)}"${match.title ? ` title="${escapeHtml(match.title)}"` : ''}>`);
       i = match.end;
     } else if (ch === '[' && (match = linkAt(source, i))) {

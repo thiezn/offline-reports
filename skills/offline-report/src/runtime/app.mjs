@@ -1,5 +1,5 @@
 import { enableTabKeys, openPayloadDialog, REPORT } from './payloads.mjs';
-import { copyText, iconButton, iconSvg } from './dom.mjs';
+import { copyText, h, iconButton, iconSvg } from './dom.mjs';
 import { MOUNTED, mountBlock } from './player.mjs';
 
 const chapters = [...document.querySelectorAll('.chapter')];
@@ -21,6 +21,16 @@ function activateChapter(chapter) {
   for (const [, player] of MOUNTED) player.stop?.();
 }
 
+/** Blocks above the target can still be taking their final height, so follow it for a moment, until the reader does something. */
+let following;
+function scrollToStay(element, chapter) {
+  const mine = following = new ResizeObserver(() => element.scrollIntoView({ block: 'start' }));
+  element.scrollIntoView({ block: 'start' });
+  mine.observe(chapter);
+  setTimeout(() => mine.disconnect(), 1000);
+}
+for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(type, () => following?.disconnect(), { passive: true, capture: true });
+
 /** Resolves `#chapter`, `#section`, `#block` and `#block@step`. */
 function navigate(hash, { scroll = true } = {}) {
   const [, id, step] = /^(.*?)(?:@(\d+))?$/.exec(hash);
@@ -28,20 +38,30 @@ function navigate(hash, { scroll = true } = {}) {
   const chapter = element?.closest('.chapter') ?? chapters[0];
   activateChapter(chapter);
   closeMenu();
+  following?.disconnect();
   if (step) MOUNTED.get(id)?.go?.(Number(step) - 1);
   if (!scroll) return;
   // Opening a tab may be needed to reveal the target.
   const panel = element?.closest('[role="tabpanel"][hidden]');
   if (panel) document.getElementById(panel.getAttribute('aria-labelledby')).click();
   if (!element || element.classList.contains('chapter-title')) scrollTo({ top: 0 });
-  else element.scrollIntoView({ block: 'start' });
+  else scrollToStay(element, chapter);
   if (element?.matches('h1, .block')) element.focus({ preventScroll: true });
   trackSection();
+}
+
+function openImageDialog(image) {
+  const dialog = h('dialog', { class: 'image-dialog', 'aria-label': image.alt || 'Image', onclick: () => dialog.close(), onclose: () => dialog.remove() },
+    image.cloneNode(), iconButton('ui-close', 'Close'));
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 document.addEventListener('click', (event) => {
   const payload = event.target.closest('.payload-link');
   if (payload) return openPayloadDialog(REPORT.links[payload.dataset.payload]);
+  const zoom = event.target.closest('.image-zoom');
+  if (zoom) return openImageDialog(zoom.firstElementChild);
   const link = event.target.closest('a[href^="#"]');
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return undefined;
   if (link.classList.contains('skip')) return undefined;

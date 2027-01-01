@@ -136,7 +136,7 @@ Each folder holds the Markdown, the data and the built report. Download a `repor
 | Report | Shows |
 |---|---|
 | [`ssrf-breach`](examples/ssrf-breach) | A security post-mortem: timeline, exploit, blast radius, and one walkthrough across graph, chart and log |
-| [`codebase-health`](examples/codebase-health) | This repository, measured: architecture, code map, coverage, delivery |
+| [`codebase-health`](examples/codebase-health) | This repository, measured: architecture, code map, coverage, delivery, and an embedded screenshot |
 | [`multi-region-design`](examples/multi-region-design) | A cloud design review with request path, region failover and cost |
 | [`evolution-run`](examples/evolution-run) | An evolutionary AI run: progress with spread, lineage, candidates |
 | [`raft-consensus`](examples/raft-consensus) | A concept explainer: how Raft survives a network partition |
@@ -147,6 +147,7 @@ All but `codebase-health` use invented data.
 
 - **Redact before you build.** Every dataset a report refers to is embedded whole, including columns that are not displayed. [`redact`](#redact-secrets) helps with credentials.
 - Reports make no network requests; a content security policy blocks them. HTML in Markdown and data is shown as text and never run, so hostile payloads are safe to include as evidence.
+- **Use images sparingly.** `![Description](shot.webp "Caption")` embeds a local image in the file as base64. That adds about a third more than the image's own size, so a few large screenshots can make a report many times bigger. `build` warns above 300 KB per image or 1 MB in total. Secrets visible in an image are not detected.
 - Diagrams read best with fewer than about 15 nodes.
 
 ## Test and evaluate

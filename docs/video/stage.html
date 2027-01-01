@@ -3,8 +3,7 @@
 <title>Demo video stage</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1080px; height: 1080px; overflow: clip; background: #0d1424; color: #fff; font-family: Inter, system-ui, sans-serif; }
-  #glow { position: absolute; inset: 0; background: radial-gradient(900px 700px at 80% 0%, #2b4a9a66, transparent), radial-gradient(800px 700px at 0% 100%, #a53a1d44, transparent); }
+  body { width: 1080px; height: 1080px; overflow: clip; background: #101317; color: #fff; font-family: Inter, system-ui, sans-serif; }
   #caption { position: absolute; left: 48px; right: 48px; top: 44px; height: 180px; display: flex; flex-direction: column; justify-content: center; text-align: center; text-wrap: balance; font-size: 72px; line-height: 1.12; font-weight: 750; letter-spacing: -.025em; }
   b { color: #ffb38a; font-weight: inherit; }
   #window { position: absolute; left: 32px; top: 252px; width: 1016px; height: 780px; border-radius: 22px; overflow: clip; background: #fff; box-shadow: 0 30px 80px #000a; }
@@ -17,8 +16,8 @@
   #ripple { position: absolute; left: 0; top: 0; width: 90px; height: 90px; margin: -45px; border-radius: 50%; background: #e2603a88; opacity: 0; z-index: 4; }
   .layer { position: absolute; inset: 0; }
   .file { position: absolute; display: flex; align-items: center; gap: 18px; padding: 22px 30px; border-radius: 18px; background: #3a1f22; border: 3px solid #d3593b; box-shadow: 0 16px 40px #0009; font: 600 48px 'JetBrains Mono', 'DejaVu Sans Mono', monospace; white-space: nowrap; }
-  .card { position: absolute; left: 48px; right: 48px; padding: 36px 40px; border-radius: 24px; background: #18223a; border: 2px solid #33446a; }
-  .card small { display: block; margin-bottom: 14px; color: #a9b8d8; font-size: 30px; font-weight: 600; }
+  .card { position: absolute; left: 48px; right: 48px; padding: 36px 40px; border-radius: 24px; background: #1d2126; border: 2px solid #3b424b; }
+  .card small { display: block; margin-bottom: 14px; color: #b4bcc6; font-size: 30px; font-weight: 600; }
   .prompt { font-size: 50px; line-height: 1.25; font-weight: 600; min-height: 126px; }
   .command { font: 600 42px 'JetBrains Mono', 'DejaVu Sans Mono', monospace; letter-spacing: -.02em; white-space: pre; min-height: 52px; }
   .one { position: absolute; left: 50%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 76px; border-radius: 30px; background: #fff; color: #141b2b; font-size: 62px; font-weight: 750; letter-spacing: -.02em; white-space: nowrap; }
@@ -26,7 +25,6 @@
   .pill { position: absolute; width: 470px; padding: 30px 0; text-align: center; border-radius: 22px; background: #16352f; border: 2px solid #3f9b82; font-size: 46px; font-weight: 700; }
   .center { position: absolute; left: 40px; right: 40px; text-align: center; }
 </style>
-<div id="glow"></div>
 <div id="caption"></div>
 <div id="window" hidden><div id="bar"><i></i><i></i><i></i><span id="address">report.html</span></div><div id="lens"><iframe id="report"></iframe></div></div>
 <div id="layers"></div>
@@ -75,7 +73,7 @@
     end(t) {
       $('caption').innerHTML = '';
       return `<div class="center" style="top:250px;font-size:112px;font-weight:800;letter-spacing:-.04em;${rise(at(t, 0))}">offline-report</div>
-        <div class="center" style="top:420px;font-size:54px;line-height:1.35;font-weight:600;color:#d5def2;${rise(at(t, 0.2))}">A command-line tool<br>and a skill for your AI agent.<br>Zero dependencies.</div>
+        <div class="center" style="top:420px;font-size:54px;line-height:1.35;font-weight:600;color:#d9dde2;${rise(at(t, 0.2))}">A command-line tool<br>and a skill for your AI agent.<br>Zero dependencies.</div>
         <div class="center" style="top:760px;${rise(at(t, 0.5))}"><span style="display:inline-block;padding:32px 38px;border-radius:24px;background:#fff;color:#141b2b;font-size:46px;font-weight:750;letter-spacing:-.02em">github.com/thiezn/offline-reports</span></div>`;
     },
   };

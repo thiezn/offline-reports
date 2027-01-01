@@ -78,6 +78,7 @@ All but `stats` and `payload` take `steps`: each has a `title`, a `description`,
 - Let titles state the finding: "Latency doubled in week 12", not "Latency chart".
 - Give a step one idea: what happens, why it matters, and the log line, request or code that proves it. Five to eight steps suit most walkthroughs.
 - Keep a graph under about 15 nodes; split it otherwise. Define nodes in reading order, because the automatic layout follows it.
+- Embed an image only when the picture itself is the evidence, such as a screenshot or photo: `![What it shows](shot.webp "Caption")` on a line of its own. It is inlined as base64, so it adds a third more than its file size, each time it is used, and a few screenshots can outweigh the whole report. Crop it, keep it under about 1600 px wide, prefer WebP, and draw diagrams and charts as blocks.
 - Use `status` only for meaning, such as danger for compromised.
 - Avoid a second value axis unless two units must be compared over the same period.
 
@@ -85,6 +86,6 @@ All but `stats` and `payload` take `steps`: each has a `title`, a `description`,
 
 Every dataset that anything in the report refers to is embedded **whole**, including rows and columns that are not displayed. Remove personal data and secrets from the dataset itself.
 
-`build` warns about possible credentials per file and type. Follow up every such warning: `offline-report redact <file>... --dry-run` lists the lines; without `--dry-run` it replaces them in place with markers such as `[REDACTED_JWT_TOKEN]`, which cannot be undone. Use `-o <file>` to keep the original. Nothing redacts by default, because reports may show dummy credentials on purpose. So look at each finding: redact real ones, keep deliberate dummies, and ask the user when you cannot tell. Work on copies of the user's evidence, never the originals. Unknown formats are missed, so read the data as well.
+`build` warns about possible credentials per file and type. Follow up every such warning: `offline-report redact <file>... --dry-run` lists the lines; without `--dry-run` it replaces them in place with markers such as `[REDACTED_JWT_TOKEN]`, which cannot be undone. Use `-o <file>` to keep the original. Nothing redacts by default, because reports may show dummy credentials on purpose. So look at each finding: redact real ones, keep deliberate dummies, and ask the user when you cannot tell. Work on copies of the user's evidence, never the originals. Unknown formats and text inside images are missed, so check the data and images as well.
 
 Tell the user where the HTML file is, which data is illustrative or inferred, and what was redacted.

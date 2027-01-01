@@ -27,7 +27,7 @@ A theme file extends a preset:
 
 ## Markdown
 
-Headings, paragraphs, lists, task lists, tables, block quotes, code fences, images, rules, `**bold**`, `*italic*`, `` `code` ``, `~~strike~~` and links work as usual. HTML is shown as text, never interpreted. Local images are embedded.
+Headings, paragraphs, lists, task lists, tables, block quotes, code fences, images, rules, `**bold**`, `*italic*`, `` `code` ``, `~~strike~~` and links work as usual. HTML is shown as text, never interpreted.
 
 | Syntax | Result |
 |---|---|
@@ -53,6 +53,20 @@ Left
 Right
 :::
 ```
+
+## Images
+
+```markdown
+![Error page shown at 14:02](images/error.webp "What customers saw for 40 minutes")
+```
+
+The file is inlined as base64, a third larger than it is, once for every use.
+
+- PNG, JPEG, GIF, WebP, AVIF or SVG, as a local path relative to the report, or a `data:image/...` URI.
+- The brackets describe the image for readers who cannot see it; leaving that out gives a warning. The optional quoted title is the caption.
+- On a line of its own it gets a frame and can be enlarged. In a sentence it stays plain.
+- `build` prints what images add, and warns above 300 KB each or 1 MB together. To shrink one: `ffmpeg -i shot.png -vf "scale='min(1600,iw)':-1" shot.webp`.
+- No check reads text inside images, and photos can hold a location. Look before embedding.
 
 ## Datasets
 

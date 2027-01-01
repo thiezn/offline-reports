@@ -35,7 +35,7 @@ test('SKILL.md meets the skill format and stays short', () => {
 
 test('links in the README and the skill lead somewhere', () => {
   for (const [text, base] of [[readme, ROOT], [skill, SKILL]]) {
-    for (const [, target] of text.matchAll(/\]\((?!https?:|#)([^)#]+)/g)) assert.ok(existsSync(new URL(target, base)), target);
+    for (const [, target] of text.replace(/`[^`\n]+`(?!\])/g, '').matchAll(/\]\((?!https?:|#)([^)#]+)/g)) assert.ok(existsSync(new URL(target, base)), target);
   }
 });
 

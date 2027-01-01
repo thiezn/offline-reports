@@ -1,7 +1,7 @@
 path,area,lines,branches,coverage,used_by,uses,status
-src/build.mjs,core,337,131,94.3,1,14,success
+src/build.mjs,core,358,137,97.8,1,14,success
 src/bundle.mjs,core,21,8,100.0,1,0,success
-src/cli.mjs,core,262,89,95.8,0,7,success
+src/cli.mjs,core,262,90,95.8,0,7,success
 src/compile/context.mjs,compile,101,32,93.5,3,3,success
 src/compile/data.mjs,compile,349,198,93.7,1,6,success
 src/compile/diagrams.mjs,compile,165,52,96.6,1,4,success
@@ -17,11 +17,11 @@ src/layout/layered.mjs,layout,341,122,100.0,1,0,success
 src/layout/router.mjs,layout,320,158,97.5,1,0,success
 src/layout/sequence.mjs,layout,151,37,99.4,1,1,success
 src/layout/text.mjs,layout,38,16,100.0,2,0,success
-src/markdown.mjs,core,347,193,90.3,1,1,success
+src/markdown.mjs,core,347,193,91.1,1,1,success
 src/outline.mjs,core,46,28,100.0,1,0,success
 src/page.mjs,core,70,15,100.0,1,2,success
 src/redact.mjs,core,162,153,100.0,1,0,success
-src/runtime/app.mjs,runtime,123,40,,0,3,neutral
+src/runtime/app.mjs,runtime,140,43,,0,3,neutral
 src/runtime/chart.mjs,runtime,418,173,,1,5,neutral
 src/runtime/dom.mjs,runtime,73,26,,9,1,neutral
 src/runtime/graph.mjs,runtime,244,85,,1,1,neutral

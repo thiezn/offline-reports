@@ -46,6 +46,31 @@ const a = 1 < 2;
   for (const part of ['<strong>bold</strong>', '<em>em</em>', '<code>a &lt; b</code>', '<del>gone</del>', 'id="start"', 'data-status="warning"', 'id="section"', 'href="https://example.com"']) assert.ok(html.includes(part), part);
 });
 
+test('images are embedded, framed, and weighed', (t) => {
+  const dir = scratch(t);
+  const at = { file: path.join(dir, 'report.md') };
+  const bytes = Buffer.from('not really a picture');
+  writeFileSync(path.join(dir, 'a.webp'), bytes);
+  const uri = `data:image/webp;base64,${bytes.toString('base64')}`;
+  const alone = build('![A "shot"](a.webp "Seen <b>here</b>")', at);
+  assert.equal(alone.messages, '');
+  assert.deepEqual(alone.warnings, []);
+  assert.ok(alone.html.includes(`<figure class="image"><button type="button" class="image-zoom" title="Enlarge"><img src="${uri}" alt="A &quot;shot&quot;"></button><figcaption>Seen &lt;b&gt;here&lt;/b&gt;</figcaption></figure>`));
+  assert.ok(build('Text ![icon](a.webp) text.', at).html.includes(`<p>Text <img src="${uri}" alt="icon"> text.</p>`), 'plain inside a sentence');
+  assert.ok(build(`![x](${uri})`, at).html.includes(uri));
+  assert.match(build('![](a.webp)', at).warnings[0].message, /no description/);
+
+  writeFileSync(path.join(dir, 'big.png'), Buffer.alloc(300 * 1024));
+  const big = build('![x](big.png)', at);
+  assert.equal(big.warnings.length, 1);
+  assert.match(big.warnings[0].message, /"big\.png" adds 401 KB/);
+  assert.match(build('![x](big.png)\n\n![x](big.png)\n\n![x](big.png)', at).warnings.at(-1).message, /the images add 1201 KB/);
+
+  for (const [src, problem] of [['gone.png', /file not found/], ['https://example.com/a.png', /must be a local/], ['a.bmp', /must be a local/], ['../outside.png', /not found|outside/]]) {
+    assert.match(build(`![x](${src})`, at).messages, problem, src);
+  }
+});
+
 test('hostile content stays inert everywhere', () => {
   const evil = '</script><script>alert(1)</script><img src=x onerror=alert(1)>';
   const { html, messages } = build(`---

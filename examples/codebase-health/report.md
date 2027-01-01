@@ -2,7 +2,7 @@
 title: Inside offline-report
 subtitle: How the report compiler in this repository is built, and where its code needs attention.
 author: Maintainers
-version: 1.4.0
+version: 1.5.0
 tags: ["Codebase review", "Measured data"]
 ---
 
@@ -122,6 +122,10 @@ Code under `shared/` runs on both sides. That is why a number looks the same in 
   ]
 }
 ```
+
+## What comes out
+
+![A built report in the browser: a diagram of a cloud breach with the stolen role and the exposed database highlighted, above the log of the commands used](images/built-report.webp "One step of the breach example. Diagram, explanation and evidence sit in the same file.")
 
 # Code map {icon=folder}
 

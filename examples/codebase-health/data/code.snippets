@@ -16,6 +16,7 @@ export function buildReport(source, { file = 'report.md', rootDir } = {}) {
   report.compile();
   const chapters = report.render(nodes, meta.title ?? 'Report');
   report.checkLinks();
+  report.checkImages();
 
   let theme;
   try {
@@ -32,7 +33,7 @@ export function buildReport(source, { file = 'report.md', rootDir } = {}) {
     scriptHash: createHash('sha256').update(script).digest('base64'),
     data: { datasets: report.embeddedDatasets(), blocks: report.models(), links: report.linkedPayloads },
   });
-  return { html, diagnostics, sources: report.embeddedSources() };
+  return { html, diagnostics, sources: report.embeddedSources(), imageBytes: report.imageBytes };
 }
 
 === validate javascript src/schema/validator.mjs

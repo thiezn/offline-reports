@@ -192,6 +192,30 @@ ${dataset('id=rows format=csv', 'id,name,city,n,note\n1,Anna Smit,Utrecht,10,sec
     assert.equal(await page.locator('img').count(), 0);
   });
 
+  test('a link to a section below a diagram ends at that section, also on a phone', async (t) => {
+    const page = await open(t, path.join(examples, 'codebase-health/report.html'), { hash: '#what-comes-out', viewport: { width: 390, height: 800 } });
+    await page.waitForTimeout(300);
+    // Near the end of the page it cannot reach the top, but it has to be in view.
+    const top = await page.evaluate(() => document.getElementById('what-comes-out').getBoundingClientRect().top);
+    assert.ok(top > 40 && top < 400, `at ${top} px`);
+  });
+
+  test('an embedded image loads, enlarges and closes', async (t) => {
+    const page = await open(t, path.join(examples, 'codebase-health/report.html'), { hash: '#what-comes-out', viewport: { width: 800, height: 900 } });
+    const image = page.locator('.image img');
+    assert.ok(await image.evaluate((element) => element.complete && element.naturalWidth > 1000));
+    const width = (locator) => locator.evaluate((element) => element.getBoundingClientRect().width);
+    const before = await width(image);
+    for (const close of [() => page.keyboard.press('Escape'), () => page.getByRole('button', { name: 'Close' }).click()]) {
+      await page.locator('.image-zoom').focus();
+      await page.keyboard.press('Enter');
+      assert.ok(await width(page.locator('.image-dialog img')) > before);
+      await close();
+      await page.waitForFunction(() => !document.querySelector('.image-dialog'));
+    }
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'image-zoom', 'focus returns');
+  });
+
   test('printing shows every chapter and tab', async (t) => {
     const page = await open(t, path.join(examples, 'multi-region-design/report.html'));
     await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
